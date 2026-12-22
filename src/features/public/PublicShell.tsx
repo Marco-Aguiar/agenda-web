@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { createContext, useContext } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link, Outlet, useLocation, useParams } from 'react-router-dom'
 import { publicApi } from '../../api/public'
 import type { PublicInfo } from '../../api/types'
 import { ApiError } from '../../api/client'
 import { ErrorNote, Skeleton } from '../../components/ui/feedback'
-import { isHexColor, readableOn } from '../../lib/color'
+
 
 interface PublicCtx { slug: string; info: PublicInfo }
 const Ctx = createContext<PublicCtx | null>(null)
@@ -64,19 +64,10 @@ export function PublicShell({ children }: { children?: ReactNode }) {
   }
 
   const info = query.data
-  const brand = isHexColor(info.primaryColor) ? info.primaryColor : '#14213D'
-  const accent = isHexColor(info.secondaryColor) ? info.secondaryColor : '#C9A24B'
-  const style = {
-    '--brand': brand,
-    '--on-brand': readableOn(brand),
-    '--accent': accent,
-    '--on-accent': readableOn(accent),
-    '--checker-dark': brand,
-  } as CSSProperties
 
   return (
     <Ctx.Provider value={{ slug, info }}>
-      <div style={style} className="min-h-dvh">
+      <div className="min-h-dvh">
         <header className="bg-brand text-on-brand">
           <div className="checker h-5" aria-hidden />
           <div className="mx-auto flex max-w-2xl items-center gap-4 px-5 py-5">

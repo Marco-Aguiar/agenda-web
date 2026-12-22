@@ -9,7 +9,7 @@ import { Button } from '../../components/ui/Button'
 import { TextField } from '../../components/ui/Field'
 import { ErrorNote, PageHeader, Spinner } from '../../components/ui/feedback'
 import { useToast } from '../../components/ui/Toast'
-import { isHexColor, readableOn } from '../../lib/color'
+
 import { maskPhone } from '../../lib/format'
 import { type DayRange, validateRanges } from '../../lib/ranges'
 import { WeeklyRangesEditor } from './WeeklyRangesEditor'
@@ -21,7 +21,6 @@ export function SettingsPage() {
 
   const [form, setForm] = useState({
     name: tenant.name, address: tenant.address ?? '', phone: tenant.phone ?? '', logoUrl: tenant.logoUrl ?? '',
-    primaryColor: tenant.primaryColor ?? '#14213D', secondaryColor: tenant.secondaryColor ?? '#C9A24B',
     whatsappPhoneId: tenant.whatsappPhoneId ?? '', minCancelNoticeMin: String(tenant.minCancelNoticeMin), autoCompleteHours: String(tenant.autoCompleteHours),
   })
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -30,7 +29,7 @@ export function SettingsPage() {
   const save = useMutation({
     mutationFn: () => tenantApi.update({
       name: form.name.trim(), address: form.address, phone: form.phone, logoUrl: form.logoUrl.trim(),
-      primaryColor: form.primaryColor, secondaryColor: form.secondaryColor, whatsappPhoneId: form.whatsappPhoneId.trim(),
+      whatsappPhoneId: form.whatsappPhoneId.trim(),
       minCancelNoticeMin: Number(form.minCancelNoticeMin), autoCompleteHours: Number(form.autoCompleteHours),
     }),
     onSuccess: () => { toast.success('Ajustes salvos.'); queryClient.invalidateQueries({ queryKey: ['tenant'] }) },
@@ -39,7 +38,6 @@ export function SettingsPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (!isHexColor(form.primaryColor) || !isHexColor(form.secondaryColor)) return toast.error(new Error('Escolha cores válidas'))
     save.mutate()
   }
 
@@ -74,23 +72,6 @@ export function SettingsPage() {
         <TextField label="Endereço" value={form.address} onChange={set('address')} hint="Aparece na página de agendamento e nas respostas do WhatsApp." />
         <TextField label="Telefone de contato" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: maskPhone(e.target.value) }))} inputMode="tel" />
         <TextField label="Endereço da logo (opcional)" value={form.logoUrl} onChange={set('logoUrl')} hint="Link de uma imagem quadrada, como a foto do Instagram." inputMode="url" />
-
-        <h2 className="mt-2 text-lg font-bold">Cores da página de agendamento</h2>
-        <div className="flex gap-4">
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">Cor principal
-            <input type="color" value={isHexColor(form.primaryColor) ? form.primaryColor : '#14213D'} onChange={set('primaryColor')} className="h-11 w-24 rounded-lg border border-line bg-surface p-1" />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">Cor de destaque
-            <input type="color" value={isHexColor(form.secondaryColor) ? form.secondaryColor : '#C9A24B'} onChange={set('secondaryColor')} className="h-11 w-24 rounded-lg border border-line bg-surface p-1" />
-          </label>
-        </div>
-        <div className="overflow-hidden rounded-xl border border-line" aria-label="Prévia das cores">
-          <div className="checker h-4" style={{ ['--checker-dark' as string]: form.primaryColor }} />
-          <div className="flex items-center justify-between px-4 py-3" style={{ background: form.primaryColor, color: readableOn(form.primaryColor) }}>
-            <span className="font-display text-lg font-extrabold">{form.name || 'Seu estabelecimento'}</span>
-            <span className="rounded-lg px-3 py-1.5 text-sm font-semibold" style={{ background: form.secondaryColor, color: readableOn(form.secondaryColor) }}>Agendar</span>
-          </div>
-        </div>
 
         <h2 className="mt-2 text-lg font-bold">Regras</h2>
         <TextField label="Antecedência mínima para cancelar ou remarcar (minutos)" type="number" min={0} inputMode="numeric" value={form.minCancelNoticeMin} onChange={set('minCancelNoticeMin')}

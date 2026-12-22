@@ -6,33 +6,32 @@
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Cormorant Variable", "Figtree Variable", ui-serif, serif;
 
-  /* Page background — near black */
-  --color-tile: #0a0a0a;
+  /* Page background */
+  --color-tile: #F7F5F2;
   /* Card / panel / input surface */
-  --color-surface: #161616;
+  --color-surface: #FFFFFF;
+  /* Primary text */
+  --color-ink: #18160F;
   /* Muted secondary text */
-  --color-muted: #787270;
+  --color-muted: #716E69;
   /* Borders and dividers */
-  --color-line: #282828;
-  /* Primary text — warm white */
-  --color-ink: #ede8df;
+  --color-line: #E8E3DA;
   /* Green success */
-  --color-tonic: #1f7a6d;
-  --color-tonic-soft: #0d1f1c;
-  /* Gold premium accent */
-  --color-brass: #c9a24b;
-  --color-brass-soft: #191610;
+  --color-tonic: #1A7A5E;
+  --color-tonic-soft: #EAF7F3;
+  /* Gold accent */
+  --color-brass: #B8882E;
+  --color-brass-soft: #FBF4E6;
   /* Red destructive */
-  --color-pole: #c8323b;
-  --color-pole-soft: #1a0d0d;
+  --color-pole: #C8323B;
+  --color-pole-soft: #FFF0F0;
 }
 
-/* Establishment brand colours: public page overrides these. Admin uses defaults. */
 @theme inline {
-  --color-brand: var(--brand, #1c1512);
-  --color-on-brand: var(--on-brand, #ede8df);
-  --color-accent: var(--accent, #c9a24b);
-  --color-on-accent: var(--on-accent, #0a0a0a);
+  --color-brand: #1E1B16;
+  --color-on-brand: #F7F5F2;
+  --color-accent: #B8882E;
+  --color-on-accent: #FFFFFF;
 }
 
 html {
@@ -40,7 +39,6 @@ html {
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-text-size-adjust: 100%;
-  color-scheme: dark;
 }
 
 body {
@@ -53,9 +51,9 @@ h1, h2, h3 {
   letter-spacing: -0.01em;
 }
 
-/* Dark checker — subtle dark pattern for the sidebar top bar */
+/* Checker — decorative strip on the dark brand header */
 .checker {
-  background: repeating-conic-gradient(var(--checker-dark, #0a0a0a) 0 25%, var(--checker-light, #1c1c1c) 0 50%) 0 0 / 28px 28px;
+  background: repeating-conic-gradient(var(--checker-dark, #1E1B16) 0 25%, var(--checker-light, #2D2922) 0 50%) 0 0 / 28px 28px;
 }
 
 :focus-visible {
