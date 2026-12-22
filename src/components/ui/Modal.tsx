@@ -52,7 +52,7 @@ export function Modal({ open, title, onClose, children, footer }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onCloseRef.current()
@@ -65,7 +65,7 @@ export function Modal({ open, title, onClose, children, footer }: Props) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-surface shadow-2xl outline-none sm:max-w-lg sm:rounded-2xl"
+        className="animate-modal-enter flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-surface shadow-2xl outline-none ring-1 ring-black/[0.04] sm:max-w-lg sm:rounded-2xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <h2 id={titleId} className="text-lg font-bold">

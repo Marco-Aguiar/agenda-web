@@ -80,21 +80,18 @@ export function AdminLayout() {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
       <aside className="hidden bg-brand text-on-brand lg:flex lg:flex-col">
-        <div className="checker h-5" aria-hidden />
-
-        <div className="px-5 py-5">
-          <p className="font-display text-xl font-extrabold leading-tight">
+        <div className="border-b border-white/[0.08] px-5 pb-5 pt-6">
+          <p className="font-display text-2xl font-semibold leading-tight tracking-tight">
             {tenant.name}
           </p>
-
-          <p className="mt-1 text-sm opacity-75">
+          <p className="mt-1 text-sm opacity-60">
             {me.name}
           </p>
         </div>
 
         <nav
           aria-label="Principal"
-          className="flex flex-1 flex-col gap-1 px-3"
+          className="flex flex-1 flex-col gap-0.5 px-3 py-3"
         >
           {items.map((item) => (
             <NavLink
@@ -103,14 +100,14 @@ export function AdminLayout() {
               end={item.end}
               className={({ isActive }) =>
                 clsx(
-                  'flex min-h-11 items-center gap-3 rounded-lg px-3 font-semibold',
+                  'flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150',
                   isActive
-                    ? 'bg-white/15'
-                    : 'hover:bg-white/10',
+                    ? 'bg-white/[0.12] font-semibold'
+                    : 'opacity-70 hover:bg-white/[0.07] hover:opacity-100',
                 )
               }
             >
-              <item.icon className="size-5 shrink-0" aria-hidden />
+              <item.icon className="size-[18px] shrink-0" aria-hidden />
               {item.label}
             </NavLink>
           ))}
@@ -119,14 +116,14 @@ export function AdminLayout() {
         <button
           type="button"
           onClick={logout}
-          className="m-3 h-11 rounded-lg text-left font-semibold hover:bg-white/10"
+          className="m-3 h-10 rounded-xl px-3 text-left text-sm font-medium opacity-60 transition-colors duration-150 hover:bg-white/[0.07] hover:opacity-100"
         >
-          <span className="px-3">Sair</span>
+          Sair
         </button>
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between bg-brand px-4 py-2 text-on-brand">
+        <header className="sticky top-0 z-30 flex items-center justify-between bg-brand px-4 py-3 text-on-brand shadow-sm">
           <p className="truncate font-display text-lg font-extrabold lg:invisible">
             {tenant.name}
           </p>
@@ -152,7 +149,7 @@ export function AdminLayout() {
 
         <nav
           aria-label="Principal"
-          className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-tile pt-1 lg:hidden"
+          className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pt-1 shadow-[0_-1px_12px_0_rgb(0_0_0/0.06)] lg:hidden"
           style={{
             gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`,
           }}
@@ -164,8 +161,8 @@ export function AdminLayout() {
               end={item.end}
               className={({ isActive }) =>
                 clsx(
-                  'flex min-w-0 flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-semibold',
-                  isActive ? 'text-brand' : 'text-muted',
+                  'flex min-w-0 flex-col items-center justify-center gap-0.5 py-2 text-xs font-medium transition-colors duration-150',
+                  isActive ? 'text-brand font-semibold' : 'text-muted',
                 )
               }
             >

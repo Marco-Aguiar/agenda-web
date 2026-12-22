@@ -31,8 +31,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             className={clsx(
-              'pointer-events-auto flex max-w-md items-start gap-2 rounded-xl px-4 py-3 text-sm font-medium shadow-lg',
-              t.kind === 'success' ? 'bg-tonic text-white' : 'bg-pole text-white',
+              'pointer-events-auto flex max-w-md items-start gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium shadow-xl ring-1',
+              t.kind === 'success'
+                ? 'bg-tonic text-white ring-tonic/20'
+                : 'bg-pole text-white ring-pole/20',
             )}
           >
             {t.kind === 'success' ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden /> : <XCircle className="mt-0.5 size-4 shrink-0" aria-hidden />}

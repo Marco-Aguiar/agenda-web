@@ -70,7 +70,7 @@ export function BookingPage() {
                 <button
                   type="button"
                   onClick={() => { setItem(it); setProfessional(null); setSlot(null); setNotice(null); setStep('professional') }}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-left transition hover:border-brand"
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-left transition-all duration-150 hover:border-brand hover:shadow-sm active:scale-[0.99]"
                 >
                   <span>
                     <span className="block font-bold">{it.name}</span>
@@ -161,7 +161,7 @@ function Chip({ label, onClick }: { label: string; onClick: () => void }) {
 
 function ChoiceCard({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-left transition hover:border-brand">
+    <button type="button" onClick={onClick} className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-left transition-all duration-150 hover:border-brand hover:shadow-sm active:scale-[0.99]">
       <span>
         <span className="block font-bold">{title}</span>
         <span className="block text-sm text-muted">{detail}</span>

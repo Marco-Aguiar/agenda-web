@@ -68,13 +68,13 @@ export function PublicShell({ children }: { children?: ReactNode }) {
   return (
     <Ctx.Provider value={{ slug, info }}>
       <div className="min-h-dvh">
-        <header className="bg-brand text-on-brand">
-          <div className="checker h-5" aria-hidden />
+        <header className="bg-brand text-on-brand shadow-sm">
+          <div className="h-[3px] bg-accent/80" aria-hidden />
           <div className="mx-auto flex max-w-2xl items-center gap-4 px-5 py-5">
-            {info.logoUrl && <img src={info.logoUrl} alt="" fetchPriority="high" className="size-14 rounded-xl bg-surface object-cover" />}
+            {info.logoUrl && <img src={info.logoUrl} alt="" fetchPriority="high" className="size-14 shrink-0 rounded-xl bg-surface/10 object-cover ring-1 ring-white/20" />}
             <div className="min-w-0">
-              <Link to={`/b/${slug}`} className="block truncate font-display text-2xl font-extrabold leading-tight">{info.name}</Link>
-              {info.address && <p className="truncate text-sm opacity-80">{info.address}</p>}
+              <Link to={`/b/${slug}`} className="block truncate font-display text-3xl font-semibold leading-tight tracking-tight">{info.name}</Link>
+              {info.address && <p className="truncate text-sm opacity-60">{info.address}</p>}
             </div>
           </div>
         </header>

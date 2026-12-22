@@ -6,31 +6,31 @@
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Cormorant Variable", "Figtree Variable", ui-serif, serif;
 
-  /* Page background */
-  --color-tile: #F7F5F2;
+  /* Page background — warm stone-50 */
+  --color-tile: #FAFAF9;
   /* Card / panel / input surface */
   --color-surface: #FFFFFF;
-  /* Primary text */
-  --color-ink: #18160F;
-  /* Muted secondary text */
-  --color-muted: #716E69;
-  /* Borders and dividers */
-  --color-line: #E8E3DA;
+  /* Primary text — stone-900 */
+  --color-ink: #1C1917;
+  /* Muted secondary text — stone-500 */
+  --color-muted: #78716C;
+  /* Borders and dividers — stone-200 */
+  --color-line: #E7E5E4;
   /* Green success */
   --color-tonic: #1A7A5E;
-  --color-tonic-soft: #EAF7F3;
-  /* Gold accent */
-  --color-brass: #B8882E;
-  --color-brass-soft: #FBF4E6;
+  --color-tonic-soft: #ECFDF5;
+  /* Amber accent */
+  --color-brass: #A16207;
+  --color-brass-soft: #FFFBEB;
   /* Red destructive */
-  --color-pole: #C8323B;
-  --color-pole-soft: #FFF0F0;
+  --color-pole: #DC2626;
+  --color-pole-soft: #FEF2F2;
 }
 
 @theme inline {
-  --color-brand: #1E1B16;
-  --color-on-brand: #F7F5F2;
-  --color-accent: #B8882E;
+  --color-brand: #1C1917;
+  --color-on-brand: #FAFAF9;
+  --color-accent: #A16207;
   --color-on-accent: #FFFFFF;
 }
 
@@ -38,6 +38,8 @@ html {
   background: var(--color-tile);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -48,17 +50,14 @@ body {
 
 h1, h2, h3 {
   font-family: var(--font-display);
-  letter-spacing: -0.01em;
-}
-
-/* Checker — decorative strip on the dark brand header */
-.checker {
-  background: repeating-conic-gradient(var(--checker-dark, #1E1B16) 0 25%, var(--checker-light, #2D2922) 0 50%) 0 0 / 28px 28px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 :focus-visible {
   outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -72,18 +71,31 @@ h1, h2, h3 {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
-/* Page enter animation — applied via key-remount on route change */
+/* Page enter animation */
 @keyframes page-enter {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-page-enter {
+  animation: page-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.animate-page-enter {
-  animation: page-enter 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+/* Modal slide-up animation */
+@keyframes modal-enter {
+  from { opacity: 0; transform: translateY(20px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-modal-enter {
+  animation: modal-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Shimmer skeleton */
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to   { background-position: 200% 0; }
+}
+.skeleton-shimmer {
+  background: linear-gradient(90deg, var(--color-line) 25%, color-mix(in srgb, var(--color-line) 60%, white) 50%, var(--color-line) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
 }

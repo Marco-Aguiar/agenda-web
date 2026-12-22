@@ -16,7 +16,7 @@ export function Field({ label, hint, error, children, className }: FieldProps) {
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
   return (
     <div className={clsx('flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="text-sm font-semibold">{label}</label>
+      <label htmlFor={id} className="text-sm font-medium text-ink/80">{label}</label>
       {children(id, describedBy)}
       {error ? (
         <p id={`${id}-error`} className="text-sm text-pole">{error}</p>
@@ -27,7 +27,7 @@ export function Field({ label, hint, error, children, className }: FieldProps) {
   )
 }
 
-const control = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-[15px] text-ink placeholder:text-muted/70 disabled:bg-line/30 disabled:text-muted'
+const control = 'h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] text-ink placeholder:text-muted/50 transition-colors duration-150 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/[0.08] disabled:bg-tile disabled:text-muted disabled:cursor-not-allowed'
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
   label: string
