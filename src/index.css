@@ -1,20 +1,22 @@
 @import "tailwindcss";
-@import "@fontsource-variable/figtree";
-@import "@fontsource-variable/cormorant";
+@import "@fontsource/playfair-display/400.css";
+@import "@fontsource/playfair-display/600.css";
+@import "@fontsource/playfair-display/700.css";
+@import "@fontsource-variable/inter";
 
 @theme {
-  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Cormorant Variable", "Figtree Variable", ui-serif, serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Playfair Display", ui-serif, Georgia, serif;
 
   /* Page background — warm stone-50 */
   --color-tile: #FAFAF9;
   /* Card / panel / input surface */
   --color-surface: #FFFFFF;
-  /* Primary text — stone-900 */
+  /* Primary text */
   --color-ink: #1C1917;
-  /* Muted secondary text — stone-500 */
+  /* Muted secondary text */
   --color-muted: #78716C;
-  /* Borders and dividers — stone-200 */
+  /* Borders and dividers */
   --color-line: #E7E5E4;
   /* Green success */
   --color-tonic: #1A7A5E;
@@ -28,8 +30,9 @@
 }
 
 @theme inline {
-  --color-brand: #1C1917;
-  --color-on-brand: #FAFAF9;
+  /* Forest green brand — sai do preto puro */
+  --color-brand: #1A3728;
+  --color-on-brand: #EEF9F3;
   --color-accent: #A16207;
   --color-on-accent: #FFFFFF;
 }
@@ -48,10 +51,16 @@ body {
   margin: 0;
 }
 
-h1, h2, h3 {
+/* Only h1 (big page titles) gets the display serif — h2/h3 stay sans for readability */
+h1 {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
-  line-height: 1.2;
+  line-height: 1.15;
+}
+
+h2, h3 {
+  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 
 :focus-visible {
@@ -71,7 +80,6 @@ h1, h2, h3 {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
-/* Page enter animation */
 @keyframes page-enter {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -80,7 +88,6 @@ h1, h2, h3 {
   animation: page-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Modal slide-up animation */
 @keyframes modal-enter {
   from { opacity: 0; transform: translateY(20px) scale(0.98); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -89,7 +96,6 @@ h1, h2, h3 {
   animation: modal-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Shimmer skeleton */
 @keyframes shimmer {
   from { background-position: -200% 0; }
   to   { background-position: 200% 0; }

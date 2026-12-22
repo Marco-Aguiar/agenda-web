@@ -14,13 +14,13 @@ const Ctx = createContext<PublicCtx | null>(null)
 function PublicShellSkeleton() {
   return (
     <div className="min-h-dvh" aria-busy="true">
-      <div className="bg-line">
-        <div className="h-5" />
-        <div className="mx-auto flex max-w-2xl items-center gap-4 px-5 py-5">
-          <Skeleton className="size-14 shrink-0 rounded-xl" />
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-7 w-40" />
-            <Skeleton className="h-4 w-56" />
+      <div className="bg-brand shadow-md">
+        <div className="h-1 bg-accent/40" />
+        <div className="mx-auto flex max-w-2xl items-center gap-5 px-5 py-7">
+          <Skeleton className="size-16 shrink-0 rounded-2xl" />
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-9 w-44" />
+            <Skeleton className="h-3.5 w-52" />
           </div>
         </div>
       </div>
@@ -68,13 +68,29 @@ export function PublicShell({ children }: { children?: ReactNode }) {
   return (
     <Ctx.Provider value={{ slug, info }}>
       <div className="min-h-dvh">
-        <header className="bg-brand text-on-brand shadow-sm">
-          <div className="h-[3px] bg-accent/80" aria-hidden />
-          <div className="mx-auto flex max-w-2xl items-center gap-4 px-5 py-5">
-            {info.logoUrl && <img src={info.logoUrl} alt="" fetchPriority="high" className="size-14 shrink-0 rounded-xl bg-surface/10 object-cover ring-1 ring-white/20" />}
-            <div className="min-w-0">
-              <Link to={`/b/${slug}`} className="block truncate font-display text-3xl font-semibold leading-tight tracking-tight">{info.name}</Link>
-              {info.address && <p className="truncate text-sm opacity-60">{info.address}</p>}
+        <header className="bg-brand text-on-brand shadow-md">
+          <div className="h-1 bg-accent" aria-hidden />
+          <div className="mx-auto flex max-w-2xl items-center gap-5 px-5 py-7">
+            {info.logoUrl && (
+              <img
+                src={info.logoUrl}
+                alt=""
+                fetchPriority="high"
+                className="size-16 shrink-0 rounded-2xl object-cover ring-2 ring-white/20 shadow-lg"
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <Link
+                to={`/b/${slug}`}
+                className="block font-display text-4xl font-bold leading-none tracking-tight hover:opacity-90 transition-opacity"
+              >
+                {info.name}
+              </Link>
+              {info.address && (
+                <p className="mt-2 flex items-center gap-1.5 truncate text-sm font-medium opacity-55">
+                  {info.address}
+                </p>
+              )}
             </div>
           </div>
         </header>

@@ -54,15 +54,23 @@ export function SettingsPage() {
     <>
       <PageHeader title="Ajustes" subtitle="Dados do estabelecimento, cores, regras e horário de funcionamento." />
 
-      <section className="mb-8 rounded-2xl border border-line bg-surface p-4">
-        <h2 className="text-lg font-bold">Link de agendamento</h2>
-        <p className="mb-3 text-[15px] text-muted">Divulgue este link no Instagram, no WhatsApp e na porta da loja.</p>
-        <p className="mb-3 break-all rounded-lg bg-tile px-3 py-2.5 font-mono text-sm">{publicUrl}</p>
-        <div className="flex gap-2">
-          <Button variant="secondary" icon={<Copy className="size-4" aria-hidden />} onClick={copy}>Copiar link</Button>
-          <a href={publicUrl} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-surface px-4 font-semibold hover:bg-tile">
-            <ExternalLink className="size-4" aria-hidden /> Abrir
-          </a>
+      <section className="mb-8 overflow-hidden rounded-2xl bg-brand text-on-brand shadow-lg">
+        <div className="h-1 bg-accent" aria-hidden />
+        <div className="p-5 sm:p-6">
+          <h2 className="text-lg font-semibold">Link de agendamento</h2>
+          <p className="mt-1 mb-4 text-sm opacity-60">Divulgue no Instagram, no WhatsApp e na entrada da loja.</p>
+          <p className="mb-4 break-all rounded-xl bg-white/[0.08] px-4 py-3 font-mono text-sm ring-1 ring-white/10">{publicUrl}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="accent" icon={<Copy className="size-4" aria-hidden />} onClick={copy}>Copiar link</Button>
+            <a
+              href={publicUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-white/[0.08] px-4 text-sm font-semibold text-on-brand ring-1 ring-white/10 transition-colors duration-150 hover:bg-white/[0.15]"
+            >
+              <ExternalLink className="size-4" aria-hidden /> Abrir
+            </a>
+          </div>
         </div>
       </section>
 
