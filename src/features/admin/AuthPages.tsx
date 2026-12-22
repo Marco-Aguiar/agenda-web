@@ -1,0 +1,121 @@
+import { useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { authApi } from '../../api/staff'
+import { staffSession } from '../../api/session'
+import { Button } from '../../components/ui/Button'
+import { TextField } from '../../components/ui/Field'
+import { ErrorNote } from '../../components/ui/feedback'
+import { isEmail, maskPhone } from '../../lib/format'
+import { useStaffToken } from '../../auth/AuthProvider'
+
+function AuthFrame({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-tile">
+      <div className="checker h-24" aria-hidden />
+      <main className="mx-auto -mt-8 max-w-md px-5 pb-12">
+        <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
+          <h1 className="text-2xl font-extrabold">{title}</h1>
+          <p className="mb-5 mt-1 text-[15px] text-muted">{subtitle}</p>
+          {children}
+        </div>
+      </main>
+    </div>
+  )
+}
+
+export function LoginPage() {
+  const token = useStaffToken()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [failure, setFailure] = useState<unknown>(null)
+
+  if (token) return <Navigate to="/painel" replace />
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setLoading(true); setFailure(null)
+    try {
+      const result = await authApi.login(email.trim(), password)
+      queryClient.clear()
+      staffSession.set(result.token)
+      navigate('/painel', { replace: true })
+    } catch (error) {
+      setFailure(error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <AuthFrame title="Entrar no painel" subtitle="Use o e-mail e a senha do seu cadastro.">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <TextField label="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" required />
+        <TextField label="Senha" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+        {failure !== null && <ErrorNote error={failure} />}
+        <Button type="submit" size="lg" loading={loading}>Entrar</Button>
+        <p className="text-center text-sm text-muted">Ainda não tem conta? <Link to="/painel/cadastro" className="font-semibold text-ink underline">Cadastre seu estabelecimento</Link></p>
+      </form>
+    </AuthFrame>
+  )
+}
+
+export function SignupPage() {
+  const token = useStaffToken()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [form, setForm] = useState({ businessName: '', ownerName: '', email: '', phone: '', password: '', slug: '' })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [loading, setLoading] = useState(false)
+  const [failure, setFailure] = useState<unknown>(null)
+
+  if (token) return <Navigate to="/painel" replace />
+
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const next: Record<string, string> = {}
+    if (form.businessName.trim().length < 2) next.businessName = 'Informe o nome do estabelecimento'
+    if (form.ownerName.trim().length < 2) next.ownerName = 'Informe o seu nome'
+    if (!isEmail(form.email)) next.email = 'Informe um e-mail válido'
+    if (form.password.length < 8) next.password = 'A senha precisa ter pelo menos 8 caracteres'
+    setErrors(next)
+    if (Object.keys(next).length > 0) return
+
+    setLoading(true); setFailure(null)
+    try {
+      const result = await authApi.signup({
+        businessName: form.businessName.trim(), ownerName: form.ownerName.trim(), email: form.email.trim(),
+        password: form.password, phone: form.phone || undefined, slug: form.slug.trim() || undefined,
+      })
+      queryClient.clear()
+      staffSession.set(result.token)
+      navigate('/painel/primeiros-passos', { replace: true })
+    } catch (error) {
+      setFailure(error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <AuthFrame title="Cadastre seu estabelecimento" subtitle="Leva um minuto. Depois você configura equipe, serviços e horários.">
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <TextField label="Nome do estabelecimento" value={form.businessName} onChange={set('businessName')} error={errors.businessName} />
+        <TextField label="Seu nome" value={form.ownerName} onChange={set('ownerName')} error={errors.ownerName} autoComplete="name" />
+        <TextField label="E-mail" type="email" value={form.email} onChange={set('email')} error={errors.email} autoComplete="email" inputMode="email" />
+        <TextField label="Celular (opcional)" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: maskPhone(e.target.value) }))} inputMode="tel" autoComplete="tel" placeholder="(15) 99999-0000" />
+        <TextField label="Senha" type="password" value={form.password} onChange={set('password')} error={errors.password} hint="Pelo menos 8 caracteres." autoComplete="new-password" />
+        <TextField label="Endereço do link (opcional)" value={form.slug} onChange={set('slug')} hint="Se ficar vazio, usamos o nome do estabelecimento. Exemplo: barbearia-do-ze" />
+        {failure !== null && <ErrorNote error={failure} />}
+        <Button type="submit" size="lg" loading={loading}>Criar minha agenda</Button>
+        <p className="text-center text-sm text-muted">Já tem conta? <Link to="/painel/login" className="font-semibold text-ink underline">Entrar</Link></p>
+      </form>
+    </AuthFrame>
+  )
+}

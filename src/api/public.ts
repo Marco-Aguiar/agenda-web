@@ -1,0 +1,34 @@
+import { request } from './client'
+import type {
+  AvailabilityResponse, ConfirmResponse, HoldRequest, HoldResponse, PublicAppointment, PublicInfo, RescheduleRequest,
+} from './types'
+
+const base = (slug: string) => `/api/public/${encodeURIComponent(slug)}`
+
+export const publicApi = {
+  info: (slug: string) => request<PublicInfo>(base(slug)),
+
+  availability: (slug: string, itemId: string, professionalId: string | null, at: string) =>
+    request<AvailabilityResponse>(
+      `${base(slug)}/availability?itemId=${itemId}${professionalId ? `&professionalId=${professionalId}` : ''}&at=${encodeURIComponent(at)}`,
+    ),
+
+  hold: (slug: string, body: HoldRequest) => request<HoldResponse>(`${base(slug)}/appointments`, { method: 'POST', body }),
+
+  confirm: (slug: string, appointmentId: string, code: string) =>
+    request<ConfirmResponse>(`${base(slug)}/appointments/${appointmentId}/confirm`, { method: 'POST', body: { code } }),
+
+  requestCode: (slug: string, phone: string) =>
+    request<{ sent: boolean }>(`${base(slug)}/me/code`, { method: 'POST', body: { phone } }),
+
+  accessToken: (slug: string, phone: string, code: string) =>
+    request<{ token: string }>(`${base(slug)}/me/token`, { method: 'POST', body: { phone, code } }),
+
+  myAppointments: (slug: string, token: string) => request<PublicAppointment[]>(`${base(slug)}/me/appointments`, { token }),
+
+  cancel: (slug: string, token: string, id: string) =>
+    request<{ countedAsAbsence: boolean }>(`${base(slug)}/me/appointments/${id}/cancel`, { method: 'POST', token }),
+
+  reschedule: (slug: string, token: string, id: string, body: RescheduleRequest) =>
+    request<PublicAppointment>(`${base(slug)}/me/appointments/${id}/reschedule`, { method: 'POST', token, body }),
+}

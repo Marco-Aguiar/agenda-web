@@ -1,0 +1,82 @@
+import clsx from 'clsx'
+import { forwardRef, useId } from 'react'
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+
+interface FieldProps {
+  label: string
+  hint?: string
+  error?: string | null
+  children: (id: string, describedBy: string | undefined) => ReactNode
+  className?: string
+}
+
+/** Rótulo, ajuda e erro ligados ao campo por acessibilidade. */
+export function Field({ label, hint, error, children, className }: FieldProps) {
+  const id = useId()
+  const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
+  return (
+    <div className={clsx('flex flex-col gap-1.5', className)}>
+      <label htmlFor={id} className="text-sm font-semibold">{label}</label>
+      {children(id, describedBy)}
+      {error ? (
+        <p id={`${id}-error`} className="text-sm text-pole">{error}</p>
+      ) : hint ? (
+        <p id={`${id}-hint`} className="text-sm text-muted">{hint}</p>
+      ) : null}
+    </div>
+  )
+}
+
+const control = 'h-11 w-full rounded-lg border border-line bg-white px-3 text-[15px] placeholder:text-muted/70 disabled:bg-tile disabled:text-muted'
+
+interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
+  label: string
+  hint?: string
+  error?: string | null
+  wrapperClassName?: string
+}
+
+export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
+  { label, hint, error, className, wrapperClassName, ...rest }, ref,
+) {
+  return (
+    <Field label={label} hint={hint} error={error} className={wrapperClassName}>
+      {(id, describedBy) => (
+        <input ref={ref} id={id} aria-describedby={describedBy} aria-invalid={!!error} className={clsx(control, error && 'border-pole', className)} {...rest} />
+      )}
+    </Field>
+  )
+})
+
+interface SelectFieldProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> {
+  label: string
+  hint?: string
+  error?: string | null
+  wrapperClassName?: string
+}
+
+export function SelectField({ label, hint, error, className, wrapperClassName, children, ...rest }: SelectFieldProps) {
+  return (
+    <Field label={label} hint={hint} error={error} className={wrapperClassName}>
+      {(id, describedBy) => (
+        <select id={id} aria-describedby={describedBy} className={clsx(control, 'pr-8', className)} {...rest}>{children}</select>
+      )}
+    </Field>
+  )
+}
+
+interface TextAreaFieldProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'> {
+  label: string
+  hint?: string
+  error?: string | null
+}
+
+export function TextAreaField({ label, hint, error, className, ...rest }: TextAreaFieldProps) {
+  return (
+    <Field label={label} hint={hint} error={error}>
+      {(id, describedBy) => (
+        <textarea id={id} aria-describedby={describedBy} className={clsx(control, 'h-24 py-2', className)} {...rest} />
+      )}
+    </Field>
+  )
+}

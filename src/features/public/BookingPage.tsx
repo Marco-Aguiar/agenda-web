@@ -1,0 +1,284 @@
+import clsx from 'clsx'
+import { ArrowLeft, CheckCircle2, ChevronRight, Timer } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { ApiError } from '../../api/client'
+import { customerSession } from '../../api/session'
+import { publicApi } from '../../api/public'
+import type { HoldResponse, PublicAppointment, PublicItem, PublicProfessional, SlotView } from '../../api/types'
+import { Button } from '../../components/ui/Button'
+import { TextField } from '../../components/ui/Field'
+import { ErrorNote } from '../../components/ui/feedback'
+import { isEmail, maskPhone, money } from '../../lib/format'
+import { countdown, secondsUntil, whenShort } from '../../lib/time'
+import { SlotPicker } from './SlotPicker'
+import { usePublic } from './PublicShell'
+
+type Step = 'service' | 'professional' | 'time' | 'details' | 'code' | 'done'
+const ANY = 'any' as const
+
+export function BookingPage() {
+  const { slug, info } = usePublic()
+  const [step, setStep] = useState<Step>('service')
+  const [item, setItem] = useState<PublicItem | null>(null)
+  const [professional, setProfessional] = useState<PublicProfessional | typeof ANY | null>(null)
+  const [slot, setSlot] = useState<SlotView | null>(null)
+  const [hold, setHold] = useState<HoldResponse | null>(null)
+  const [confirmed, setConfirmed] = useState<PublicAppointment | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  function reset() {
+    setStep('service'); setItem(null); setProfessional(null); setSlot(null); setHold(null); setConfirmed(null); setNotice(null)
+  }
+
+  const professionalId = professional && professional !== ANY ? professional.id : null
+  const back: Partial<Record<Step, Step>> = { professional: 'service', time: 'professional', details: 'time' }
+
+  if (info.items.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-line bg-white p-6 text-center">
+        <h2 className="text-lg font-bold">Agenda ainda não disponível</h2>
+        <p className="mt-1 text-muted">Este estabelecimento ainda não cadastrou serviços para agendamento online.{info.phone ? ` Ligue para ${info.phone}.` : ''}</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {step !== 'done' && step !== 'code' && (
+        <nav aria-label="Seu agendamento" className="flex flex-wrap items-center gap-2 text-sm">
+          {back[step] && (
+            <Button size="sm" variant="ghost" icon={<ArrowLeft className="size-4" aria-hidden />} onClick={() => setStep(back[step]!)}>Voltar</Button>
+          )}
+          {item && step !== 'service' && <Chip label={item.name} onClick={() => setStep('service')} />}
+          {professional && step !== 'service' && step !== 'professional' && (
+            <Chip label={professional === ANY ? 'Qualquer profissional' : professional.displayName} onClick={() => setStep('professional')} />
+          )}
+          {slot && step === 'details' && <Chip label={whenShort(slot.startAt, info.timezone)} onClick={() => setStep('time')} />}
+        </nav>
+      )}
+
+      {notice && <p role="alert" className="rounded-xl bg-brass-soft p-3 text-sm text-[#7a5d12]">{notice}</p>}
+
+      {step === 'service' && (
+        <section>
+          <h1 className="mb-3 text-2xl font-extrabold">O que você quer fazer?</h1>
+          <ul className="flex flex-col gap-2">
+            {info.items.map((it) => (
+              <li key={it.id}>
+                <button
+                  type="button"
+                  onClick={() => { setItem(it); setProfessional(null); setSlot(null); setNotice(null); setStep('professional') }}
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3.5 text-left transition hover:border-brand"
+                >
+                  <span>
+                    <span className="block font-bold">{it.name}</span>
+                    {it.kind === 'COMBO' && it.parts.length > 0 && <span className="block text-sm text-muted">{it.parts.join(' + ')}</span>}
+                  </span>
+                  <span className="flex items-center gap-1 text-sm text-muted">a partir de {money(it.minPriceCents)}<ChevronRight className="size-4" aria-hidden /></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {step === 'professional' && item && (
+        <section>
+          <h1 className="mb-3 text-2xl font-extrabold">Com quem?</h1>
+          <ul className="flex flex-col gap-2">
+            <li>
+              <ChoiceCard title="Qualquer profissional" detail="Mostramos o horário livre mais cedo" onClick={() => { setProfessional(ANY); setSlot(null); setStep('time') }} />
+            </li>
+            {info.professionals.filter((p) => p.offers.some((o) => o.itemId === item.id)).map((p) => {
+              const offer = p.offers.find((o) => o.itemId === item.id)!
+              return (
+                <li key={p.id}>
+                  <ChoiceCard title={p.displayName} detail={`${money(offer.priceCents)}, ${offer.durationMin} min`} onClick={() => { setProfessional(p); setSlot(null); setStep('time') }} />
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      {step === 'time' && item && (
+        <section>
+          <h1 className="mb-3 text-2xl font-extrabold">Quando?</h1>
+          <SlotPicker itemId={item.id} professionalId={professionalId} onPick={(s) => { setSlot(s); setNotice(null); setStep('details') }} />
+        </section>
+      )}
+
+      {step === 'details' && item && slot && (
+        <DetailsStep
+          item={item}
+          slot={slot}
+          onHeld={(h) => { setHold(h); setNotice(null); setStep('code') }}
+          onSlotTaken={(message) => { setSlot(null); setNotice(message); setStep('time') }}
+        />
+      )}
+
+      {step === 'code' && hold && slot && (
+        <CodeStep
+          hold={hold}
+          onConfirmed={(appointment, token) => { customerSession.set(slug, token); setConfirmed(appointment); setStep('done') }}
+          onExpired={() => { setHold(null); setSlot(null); setNotice('A reserva expirou. Escolha o horário de novo.'); setStep('time') }}
+        />
+      )}
+
+      {step === 'done' && confirmed && (
+        <section className="flex flex-col items-center gap-4 rounded-2xl border border-tonic/40 bg-tonic-soft p-6 text-center">
+          <CheckCircle2 className="size-12 text-tonic" aria-hidden />
+          <h1 className="text-2xl font-extrabold">Agendamento confirmado!</h1>
+          <div className="text-[15px]">
+            <p className="font-bold">{confirmed.serviceName} com {confirmed.professionalName}</p>
+            <p>{whenShort(confirmed.startAt, info.timezone)}</p>
+            <p className="text-muted">{money(confirmed.priceCents)}, pago no local</p>
+          </div>
+          <p className="text-sm text-muted">Você vai receber um lembrete por WhatsApp antes do horário.</p>
+          <div className="flex w-full flex-col gap-2">
+            <Link to={`/b/${slug}/meus-agendamentos`} className="inline-flex h-11 items-center justify-center rounded-lg bg-brand font-semibold text-on-brand">Ver meus agendamentos</Link>
+            <Button variant="secondary" onClick={reset}>Fazer outro agendamento</Button>
+          </div>
+        </section>
+      )}
+
+      <footer className="mt-4 text-center text-sm text-muted">
+        {step !== 'done' && <Link to={`/b/${slug}/meus-agendamentos`} className="underline">Já tem um agendamento? Veja, cancele ou remarque</Link>}
+      </footer>
+    </div>
+  )
+}
+
+function Chip({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="rounded-full border border-line bg-white px-3 py-1 text-sm font-medium hover:border-brand">
+      {label}
+    </button>
+  )
+}
+
+function ChoiceCard({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3.5 text-left transition hover:border-brand">
+      <span>
+        <span className="block font-bold">{title}</span>
+        <span className="block text-sm text-muted">{detail}</span>
+      </span>
+      <ChevronRight className="size-4 text-muted" aria-hidden />
+    </button>
+  )
+}
+
+function DetailsStep({ item, slot, onHeld, onSlotTaken }: {
+  item: PublicItem
+  slot: SlotView
+  onHeld: (hold: HoldResponse) => void
+  onSlotTaken: (message: string) => void
+}) {
+  const { slug, info } = usePublic()
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [errors, setErrors] = useState<{ name?: string; email?: string; phone?: string }>({})
+  const [submitting, setSubmitting] = useState(false)
+  const [failure, setFailure] = useState<unknown>(null)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const next: typeof errors = {}
+    if (name.trim().length < 2) next.name = 'Informe seu nome'
+    if (!isEmail(email)) next.email = 'Informe um e-mail válido'
+    if (phone.replace(/\D/g, '').length < 10) next.phone = 'Informe o celular com DDD'
+    setErrors(next)
+    if (Object.keys(next).length > 0) return
+
+    setSubmitting(true)
+    setFailure(null)
+    try {
+      onHeld(await publicApi.hold(slug, {
+        itemId: item.id, professionalId: slot.professionalId, at: slot.localStart, name: name.trim(), email: email.trim(), phone,
+      }))
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) onSlotTaken(error.message)
+      else setFailure(error)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <h1 className="text-2xl font-extrabold">Seus dados</h1>
+      <div className="rounded-xl border border-line bg-white p-4 text-[15px]">
+        <p className="font-bold">{item.name} com {slot.professionalName}</p>
+        <p>{whenShort(slot.startAt, info.timezone)}</p>
+      </div>
+      <TextField label="Nome" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} autoComplete="name" />
+      <TextField label="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} autoComplete="email" inputMode="email" />
+      <TextField
+        label="Celular com WhatsApp" value={phone} onChange={(e) => setPhone(maskPhone(e.target.value))} error={errors.phone}
+        hint="Enviamos um código por WhatsApp para confirmar que o número é seu." autoComplete="tel" inputMode="tel" placeholder="(15) 99999-0000"
+      />
+      {failure !== null && <ErrorNote error={failure} />}
+      <Button type="submit" size="lg" loading={submitting}>Reservar e receber o código</Button>
+      <p className="text-center text-sm text-muted">Seu horário fica reservado por 10 minutos.</p>
+    </form>
+  )
+}
+
+function CodeStep({ hold, onConfirmed, onExpired }: {
+  hold: HoldResponse
+  onConfirmed: (appointment: PublicAppointment, token: string) => void
+  onExpired: () => void
+}) {
+  const { slug } = usePublic()
+  const [remaining, setRemaining] = useState(() => secondsUntil(hold.holdExpiresAt))
+  const [code, setCode] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [failure, setFailure] = useState<unknown>(null)
+
+  useEffect(() => {
+    const timer = setInterval(() => setRemaining(secondsUntil(hold.holdExpiresAt)), 1000)
+    return () => clearInterval(timer)
+  }, [hold.holdExpiresAt])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (code.length !== 6) return
+    setSubmitting(true)
+    setFailure(null)
+    try {
+      const result = await publicApi.confirm(slug, hold.appointmentId, code)
+      onConfirmed(result.appointment, result.token)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 410) onExpired()
+      else setFailure(error)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const expired = remaining === 0
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <h1 className="text-2xl font-extrabold">Digite o código</h1>
+      <p className="text-[15px] text-muted">Enviamos um código de 6 números para o seu WhatsApp. Ele confirma que o celular é seu.</p>
+      <div className={clsx('flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold', expired ? 'bg-pole-soft text-pole' : 'bg-brass-soft text-[#7a5d12]')}>
+        <Timer className="size-4" aria-hidden />
+        {expired ? 'A reserva expirou' : `Seu horário está reservado por mais ${countdown(remaining)}`}
+      </div>
+      <TextField
+        label="Código de 6 números" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="text-center font-display text-2xl tracking-[0.4em]" disabled={expired}
+      />
+      {failure !== null && <ErrorNote error={failure} />}
+      {expired ? (
+        <Button size="lg" onClick={onExpired}>Escolher o horário de novo</Button>
+      ) : (
+        <Button type="submit" size="lg" loading={submitting} disabled={code.length !== 6}>Confirmar agendamento</Button>
+      )}
+    </form>
+  )
+}

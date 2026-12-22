@@ -1,0 +1,10 @@
+{
+  "name": "Agenda",
+  "short_name": "Agenda",
+  "description": "Agendamento para barbearias, salões e manicure",
+  "start_url": "/painel",
+  "display": "standalone",
+  "background_color": "#F7F8FA",
+  "theme_color": "#14213D",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -1,0 +1,69 @@
+// Tipos que espelham os DTOs do backend (agenda-api).
+
+export type Role = 'OWNER' | 'PROFESSIONAL' | 'CUSTOMER'
+
+export interface AuthResponse { token: string; userId: string; tenantId: string; role: Role; name: string | null }
+export interface MeResponse { userId: string; tenantId: string; role: Role; name: string; email: string; professionalId: string | null }
+export interface SignupRequest { businessName: string; slug?: string; ownerName: string; email: string; phone?: string; password: string }
+
+export interface Tenant {
+  id: string; slug: string; name: string; timezone: string; logoUrl: string | null
+  primaryColor: string | null; secondaryColor: string | null; address: string | null; phone: string | null
+  whatsappPhoneId: string | null; minCancelNoticeMin: number; autoCompleteHours: number; trialEndsAt: string | null
+}
+export type UpdateTenantRequest = Partial<{
+  name: string; logoUrl: string; primaryColor: string; secondaryColor: string; address: string; phone: string
+  whatsappPhoneId: string; minCancelNoticeMin: number; autoCompleteHours: number
+}>
+/** weekday: 0 = domingo ... 6 = sábado. Horários em minutos desde 00:00. */
+export interface BusinessHour { weekday: number; openMin: number; closeMin: number }
+
+export type ItemKind = 'SERVICE' | 'COMBO'
+export interface ComboPart { serviceId: string; name: string }
+export interface CatalogItem { id: string; name: string; kind: ItemKind; active: boolean; parts: ComboPart[] }
+
+export interface Professional {
+  id: string; userId: string; displayName: string; email: string | null; bufferMin: number; slotStepMin: number; active: boolean
+}
+export interface CreateProfessionalRequest { displayName: string; email: string; phone?: string; password: string }
+export interface UpdateProfessionalRequest { displayName?: string; bufferMin?: number; slotStepMin?: number; active?: boolean }
+export interface WorkWindow { weekday: number; startMin: number; endMin: number }
+export type ExceptionKind = 'OFF' | 'WORK'
+export interface ScheduleException { id: string; day: string; kind: ExceptionKind; startMin: number | null; endMin: number | null }
+export interface ExceptionRequest { day: string; kind: ExceptionKind; startMin: number | null; endMin: number | null }
+export interface Offer { serviceId: string; durationMin: number; priceCents: number; active: boolean }
+
+export type AppointmentStatus = 'HOLD' | 'CONFIRMED' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED' | 'RESCHEDULED'
+export interface Appointment {
+  id: string; status: AppointmentStatus; startAt: string; endAt: string
+  professionalId: string; professionalName: string; customerId: string; customerName: string; customerPhone: string
+  serviceId: string; serviceName: string; priceCents: number; countsAsAbsence: boolean; source: 'LINK' | 'WHATSAPP'
+}
+
+export type AbsenceLevel = 'NOVO_CLIENTE' | 'NUNCA_FALTA' | 'FALTA_RARAMENTE' | 'FALTA_AS_VEZES' | 'FALTA_COM_FREQUENCIA'
+export interface Customer {
+  id: string; name: string; email: string | null; phone: string; phoneVerified: boolean
+  absenceCount: number; absenceLevel: AbsenceLevel; blocked: boolean
+}
+
+export interface AppNotification { id: string; type: string; message: string; appointmentId: string | null; createdAt: string; readAt: string | null }
+
+// ---- API pública (link do cliente)
+export interface PublicOffer { itemId: string; durationMin: number; priceCents: number }
+export interface PublicProfessional { id: string; displayName: string; offers: PublicOffer[] }
+export interface PublicItem { id: string; name: string; kind: ItemKind; parts: string[]; minPriceCents: number }
+export interface PublicInfo {
+  name: string; slug: string; logoUrl: string | null; primaryColor: string | null; secondaryColor: string | null
+  address: string | null; phone: string | null; timezone: string; hours: BusinessHour[]
+  items: PublicItem[]; professionals: PublicProfessional[]
+}
+export interface SlotView { professionalId: string; professionalName: string; startAt: string; localStart: string }
+export interface AvailabilityResponse { available: boolean; exact: SlotView | null; suggestions: SlotView[] }
+export interface HoldRequest { itemId: string; professionalId?: string | null; at: string; name: string; email: string; phone: string }
+export interface HoldResponse { appointmentId: string; professionalId: string; startAt: string; holdExpiresAt: string }
+export interface PublicAppointment {
+  id: string; status: AppointmentStatus; startAt: string; endAt: string
+  professionalId: string; professionalName: string; serviceId: string; serviceName: string; priceCents: number
+}
+export interface ConfirmResponse { token: string; appointment: PublicAppointment }
+export interface RescheduleRequest { at: string; professionalId?: string | null; anyProfessional?: boolean }

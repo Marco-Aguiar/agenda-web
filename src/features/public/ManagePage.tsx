@@ -1,0 +1,195 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft } from 'lucide-react'
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { ApiError } from '../../api/client'
+import { customerSession } from '../../api/session'
+import { publicApi } from '../../api/public'
+import type { PublicAppointment, SlotView } from '../../api/types'
+import { Button } from '../../components/ui/Button'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { TextField } from '../../components/ui/Field'
+import { Modal } from '../../components/ui/Modal'
+import { EmptyState, ErrorNote, Spinner } from '../../components/ui/feedback'
+import { useToast } from '../../components/ui/Toast'
+import { maskPhone, money } from '../../lib/format'
+import { whenShort } from '../../lib/time'
+import { SlotPicker } from './SlotPicker'
+import { usePublic } from './PublicShell'
+
+/** Área do cliente: ver, cancelar e remarcar. Para entrar, o cliente confirma o celular com um código. */
+export function ManagePage() {
+  const { slug } = usePublic()
+  const [token, setToken] = useState<string | null>(() => customerSession.get(slug))
+
+  function logout() {
+    customerSession.clear(slug)
+    setToken(null)
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Link to={`/b/${slug}`} className="inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink">
+        <ArrowLeft className="size-4" aria-hidden /> Voltar para o agendamento
+      </Link>
+      <h1 className="text-2xl font-extrabold">Meus agendamentos</h1>
+      {token ? <List token={token} onExpired={logout} onLogout={logout} /> : <Access onToken={(t) => { customerSession.set(slug, t); setToken(t) }} />}
+    </div>
+  )
+}
+
+function Access({ onToken }: { onToken: (token: string) => void }) {
+  const { slug } = usePublic()
+  const [phone, setPhone] = useState('')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [failure, setFailure] = useState<unknown>(null)
+
+  async function requestCode(e: FormEvent) {
+    e.preventDefault()
+    if (phone.replace(/\D/g, '').length < 10) return setFailure(new Error('Informe o celular com DDD'))
+    setLoading(true); setFailure(null)
+    try {
+      await publicApi.requestCode(slug, phone)
+      setSent(true)
+    } catch (error) {
+      setFailure(error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function verify(e: FormEvent) {
+    e.preventDefault()
+    setLoading(true); setFailure(null)
+    try {
+      onToken((await publicApi.accessToken(slug, phone, code)).token)
+    } catch (error) {
+      setFailure(error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (!sent) {
+    return (
+      <form onSubmit={requestCode} className="flex flex-col gap-4" noValidate>
+        <p className="text-[15px] text-muted">Informe o celular que você usou no agendamento. Vamos enviar um código por WhatsApp.</p>
+        <TextField label="Celular" value={phone} onChange={(e) => setPhone(maskPhone(e.target.value))} inputMode="tel" autoComplete="tel" placeholder="(15) 99999-0000" />
+        {failure !== null && <ErrorNote error={failure} />}
+        <Button type="submit" size="lg" loading={loading}>Enviar código</Button>
+      </form>
+    )
+  }
+  return (
+    <form onSubmit={verify} className="flex flex-col gap-4">
+      <p className="text-[15px] text-muted">Se esse celular tem agendamentos aqui, o código chegou por WhatsApp. Digite os 6 números.</p>
+      <TextField
+        label="Código de 6 números" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="text-center font-display text-2xl tracking-[0.4em]"
+      />
+      {failure !== null && <ErrorNote error={failure} />}
+      <Button type="submit" size="lg" loading={loading} disabled={code.length !== 6}>Entrar</Button>
+      <Button variant="ghost" onClick={() => { setSent(false); setCode(''); setFailure(null) }}>Usar outro celular</Button>
+    </form>
+  )
+}
+
+function List({ token, onExpired, onLogout }: { token: string; onExpired: () => void; onLogout: () => void }) {
+  const { slug, info } = usePublic()
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const [toCancel, setToCancel] = useState<PublicAppointment | null>(null)
+  const [toReschedule, setToReschedule] = useState<PublicAppointment | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const key = ['my-appointments', slug]
+  const query = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      try {
+        return await publicApi.myAppointments(slug, token)
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) onExpired()
+        throw e
+      }
+    },
+    retry: false,
+  })
+
+  async function cancel() {
+    if (!toCancel) return
+    setBusy(true)
+    try {
+      const result = await publicApi.cancel(slug, token, toCancel.id)
+      toast.success(result.countedAsAbsence ? 'Cancelado. Como foi fora da antecedência mínima, conta como falta.' : 'Agendamento cancelado.')
+      setToCancel(null)
+      await queryClient.invalidateQueries({ queryKey: key })
+    } catch (e) {
+      toast.error(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function reschedule(appointment: PublicAppointment, slot: SlotView) {
+    setBusy(true)
+    try {
+      await publicApi.reschedule(slug, token, appointment.id, { at: slot.localStart, professionalId: slot.professionalId })
+      toast.success('Agendamento remarcado.')
+      setToReschedule(null)
+      await queryClient.invalidateQueries({ queryKey: key })
+    } catch (e) {
+      toast.error(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (query.isPending) return <Spinner />
+  if (query.isError) return <ErrorNote error={query.error} onRetry={() => query.refetch()} />
+
+  return (
+    <>
+      {query.data.length === 0 ? (
+        <EmptyState title="Você não tem agendamentos" action={<Link to={`/b/${slug}`} className="inline-flex h-11 items-center rounded-lg bg-brand px-4 font-semibold text-on-brand">Agendar agora</Link>}>
+          Quando você agendar, ele aparece aqui.
+        </EmptyState>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {query.data.map((a) => (
+            <li key={a.id} className="rounded-2xl border border-line bg-white p-4">
+              <p className="font-display text-lg font-extrabold">{a.serviceName}</p>
+              <p className="text-[15px]">{whenShort(a.startAt, info.timezone)} com {a.professionalName}</p>
+              <p className="text-sm text-muted">{money(a.priceCents)}, pago no local</p>
+              <div className="mt-3 flex gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setToReschedule(a)}>Remarcar</Button>
+                <Button size="sm" variant="ghost" onClick={() => setToCancel(a)}>Cancelar</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button variant="ghost" onClick={onLogout}>Sair desta área</Button>
+
+      <ConfirmDialog
+        open={!!toCancel} title="Cancelar este agendamento?" confirmLabel="Cancelar agendamento" cancelLabel="Manter" danger loading={busy}
+        onCancel={() => setToCancel(null)} onConfirm={cancel}
+      >
+        {toCancel && <p>{toCancel.serviceName}, {whenShort(toCancel.startAt, info.timezone)}. Cancelamentos fora da antecedência mínima do estabelecimento contam como falta.</p>}
+      </ConfirmDialog>
+
+      <Modal open={!!toReschedule} title="Remarcar agendamento" onClose={() => setToReschedule(null)}>
+        {toReschedule && (
+          <div className="flex flex-col gap-4">
+            <p className="text-[15px] text-muted">Agora: {toReschedule.serviceName}, {whenShort(toReschedule.startAt, info.timezone)} com {toReschedule.professionalName}. Escolha o novo horário.</p>
+            <SlotPicker itemId={toReschedule.serviceId} professionalId={toReschedule.professionalId} onPick={(s) => reschedule(toReschedule, s)} />
+            {busy && <Spinner label="Remarcando" />}
+          </div>
+        )}
+      </Modal>
+    </>
+  )
+}

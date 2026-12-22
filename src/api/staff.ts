@@ -1,0 +1,73 @@
+import { ApiError, request } from './client'
+import { staffSession } from './session'
+import type {
+  Appointment, AppNotification, AuthResponse, BusinessHour, CatalogItem, CreateProfessionalRequest, Customer,
+  ExceptionRequest, MeResponse, Offer, Professional, ScheduleException, SignupRequest, Tenant, UpdateProfessionalRequest,
+  UpdateTenantRequest, WorkWindow,
+} from './types'
+
+/** Chamada autenticada do painel. Se o token expirou (401), encerra a sessão e o app volta para o login. */
+async function staff<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
+  try {
+    return await request<T>(path, { method, body, token: staffSession.get() })
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) staffSession.clear()
+    throw e
+  }
+}
+
+export const authApi = {
+  signup: (body: SignupRequest) => request<AuthResponse>('/api/auth/signup', { method: 'POST', body }),
+  login: (email: string, password: string) =>
+    request<AuthResponse>('/api/auth/login', { method: 'POST', body: { email, password } }),
+  me: () => staff<MeResponse>('/api/auth/me'),
+}
+
+export const tenantApi = {
+  get: () => staff<Tenant>('/api/tenant'),
+  update: (body: UpdateTenantRequest) => staff<Tenant>('/api/tenant', 'PUT', body),
+  hours: () => staff<BusinessHour[]>('/api/tenant/business-hours'),
+  saveHours: (hours: BusinessHour[]) => staff<BusinessHour[]>('/api/tenant/business-hours', 'PUT', hours),
+}
+
+export const catalogApi = {
+  list: () => staff<CatalogItem[]>('/api/catalog'),
+  createService: (name: string) => staff<CatalogItem>('/api/catalog/services', 'POST', { name }),
+  createCombo: (name: string, serviceIds: string[]) => staff<CatalogItem>('/api/catalog/combos', 'POST', { name, serviceIds }),
+  update: (id: string, body: { name?: string; active?: boolean; serviceIds?: string[] }) =>
+    staff<CatalogItem>(`/api/catalog/${id}`, 'PUT', body),
+}
+
+export const professionalApi = {
+  list: () => staff<Professional[]>('/api/professionals'),
+  get: (id: string) => staff<Professional>(`/api/professionals/${id}`),
+  create: (body: CreateProfessionalRequest) => staff<Professional>('/api/professionals', 'POST', body),
+  update: (id: string, body: UpdateProfessionalRequest) => staff<Professional>(`/api/professionals/${id}`, 'PUT', body),
+  windows: (id: string) => staff<WorkWindow[]>(`/api/professionals/${id}/work-windows`),
+  saveWindows: (id: string, windows: WorkWindow[]) => staff<WorkWindow[]>(`/api/professionals/${id}/work-windows`, 'PUT', windows),
+  exceptions: (id: string, from: string, to: string) =>
+    staff<ScheduleException[]>(`/api/professionals/${id}/exceptions?from=${from}&to=${to}`),
+  addException: (id: string, body: ExceptionRequest) => staff<ScheduleException>(`/api/professionals/${id}/exceptions`, 'POST', body),
+  deleteException: (id: string, exceptionId: string) => staff<void>(`/api/professionals/${id}/exceptions/${exceptionId}`, 'DELETE'),
+  offers: (id: string) => staff<Offer[]>(`/api/professionals/${id}/services`),
+  saveOffers: (id: string, offers: Offer[]) => staff<Offer[]>(`/api/professionals/${id}/services`, 'PUT', offers),
+}
+
+export const appointmentApi = {
+  agenda: (from: string, to: string, professionalId?: string) =>
+    staff<Appointment[]>(`/api/appointments?from=${from}&to=${to}${professionalId ? `&professionalId=${professionalId}` : ''}`),
+  complete: (id: string) => staff<Appointment>(`/api/appointments/${id}/complete`, 'POST'),
+  noShow: (id: string) => staff<Appointment>(`/api/appointments/${id}/no-show`, 'POST'),
+  cancel: (id: string) => staff<Appointment>(`/api/appointments/${id}/cancel`, 'POST'),
+}
+
+export const customerApi = {
+  list: (search: string, page = 0) => staff<Customer[]>(`/api/customers?search=${encodeURIComponent(search)}&page=${page}&size=30`),
+  block: (id: string) => staff<Customer>(`/api/customers/${id}/block`, 'POST'),
+  unblock: (id: string) => staff<Customer>(`/api/customers/${id}/unblock`, 'POST'),
+}
+
+export const notificationApi = {
+  list: () => staff<AppNotification[]>('/api/notifications'),
+  read: (id: string) => staff<void>(`/api/notifications/${id}/read`, 'POST'),
+}
