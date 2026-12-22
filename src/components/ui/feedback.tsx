@@ -1,5 +1,6 @@
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import clsx from 'clsx'
 import { errorMessage } from '../../api/client'
 import { Button } from './Button'
 
@@ -27,12 +28,16 @@ export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => 
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line bg-white px-6 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line bg-surface px-6 py-10 text-center">
       <h3 className="text-lg font-bold">{title}</h3>
       {children && <p className="max-w-sm text-[15px] text-muted">{children}</p>}
       {action}
     </div>
   )
+}
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={clsx('animate-pulse rounded-lg bg-line', className)} />
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {

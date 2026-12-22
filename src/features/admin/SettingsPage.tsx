@@ -3,6 +3,7 @@ import { Copy, ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { tenantApi } from '../../api/staff'
+import type { ReminderRule } from '../../api/types'
 import { useAuth } from '../../auth/AuthProvider'
 import { Button } from '../../components/ui/Button'
 import { TextField } from '../../components/ui/Field'
@@ -55,13 +56,13 @@ export function SettingsPage() {
     <>
       <PageHeader title="Ajustes" subtitle="Dados do estabelecimento, cores, regras e horário de funcionamento." />
 
-      <section className="mb-8 rounded-2xl border border-line bg-white p-4">
+      <section className="mb-8 rounded-2xl border border-line bg-surface p-4">
         <h2 className="text-lg font-bold">Link de agendamento</h2>
         <p className="mb-3 text-[15px] text-muted">Divulgue este link no Instagram, no WhatsApp e na porta da loja.</p>
         <p className="mb-3 break-all rounded-lg bg-tile px-3 py-2.5 font-mono text-sm">{publicUrl}</p>
         <div className="flex gap-2">
           <Button variant="secondary" icon={<Copy className="size-4" aria-hidden />} onClick={copy}>Copiar link</Button>
-          <a href={publicUrl} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-white px-4 font-semibold hover:bg-tile">
+          <a href={publicUrl} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-surface px-4 font-semibold hover:bg-tile">
             <ExternalLink className="size-4" aria-hidden /> Abrir
           </a>
         </div>
@@ -77,10 +78,10 @@ export function SettingsPage() {
         <h2 className="mt-2 text-lg font-bold">Cores da página de agendamento</h2>
         <div className="flex gap-4">
           <label className="flex flex-col gap-1.5 text-sm font-semibold">Cor principal
-            <input type="color" value={isHexColor(form.primaryColor) ? form.primaryColor : '#14213D'} onChange={set('primaryColor')} className="h-11 w-24 rounded-lg border border-line bg-white p-1" />
+            <input type="color" value={isHexColor(form.primaryColor) ? form.primaryColor : '#14213D'} onChange={set('primaryColor')} className="h-11 w-24 rounded-lg border border-line bg-surface p-1" />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-semibold">Cor de destaque
-            <input type="color" value={isHexColor(form.secondaryColor) ? form.secondaryColor : '#C9A24B'} onChange={set('secondaryColor')} className="h-11 w-24 rounded-lg border border-line bg-white p-1" />
+            <input type="color" value={isHexColor(form.secondaryColor) ? form.secondaryColor : '#C9A24B'} onChange={set('secondaryColor')} className="h-11 w-24 rounded-lg border border-line bg-surface p-1" />
           </label>
         </div>
         <div className="overflow-hidden rounded-xl border border-line" aria-label="Prévia das cores">
@@ -101,8 +102,62 @@ export function SettingsPage() {
         <Button type="submit" loading={save.isPending}>Salvar ajustes</Button>
       </form>
 
+      <ReminderRules />
+
       <BusinessHours />
     </>
+  )
+}
+
+const REMINDER_PRESETS: { minutesBefore: number; label: string }[] = [
+  { minutesBefore: 1440, label: '24 horas antes' },
+  { minutesBefore: 120, label: '2 horas antes' },
+  { minutesBefore: 30, label: '30 minutos antes' },
+]
+
+function ReminderRules() {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const query = useQuery({ queryKey: ['reminder-rules'], queryFn: tenantApi.reminderRules })
+  const [rules, setRules] = useState<ReminderRule[]>([])
+
+  useEffect(() => { if (query.data) setRules(query.data) }, [query.data])
+
+  const save = useMutation({
+    mutationFn: () => tenantApi.saveReminderRules(rules),
+    onSuccess: (data) => { toast.success('Lembretes salvos.'); setRules(data); queryClient.invalidateQueries({ queryKey: ['reminder-rules'] }) },
+    onError: toast.error,
+  })
+
+  function toggle(minutesBefore: number) {
+    const exists = rules.some((r) => r.minutesBefore === minutesBefore && r.channel === 'WHATSAPP')
+    setRules(exists
+      ? rules.filter((r) => !(r.minutesBefore === minutesBefore && r.channel === 'WHATSAPP'))
+      : [...rules, { minutesBefore, channel: 'WHATSAPP' }],
+    )
+  }
+
+  return (
+    <section className="mb-8 max-w-xl">
+      <h2 className="text-lg font-bold">Lembretes por WhatsApp</h2>
+      <p className="mb-3 text-[15px] text-muted">Enviamos mensagem automática para o cliente antes do horário.</p>
+      {query.isPending && <Spinner />}
+      {query.isError && <ErrorNote error={query.error} onRetry={() => query.refetch()} />}
+      {query.data !== undefined && (
+        <div className="flex flex-col gap-3">
+          {REMINDER_PRESETS.map((p) => {
+            const checked = rules.some((r) => r.minutesBefore === p.minutesBefore && r.channel === 'WHATSAPP')
+            return (
+              <label key={p.minutesBefore} className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+                <input type="checkbox" checked={checked} onChange={() => toggle(p.minutesBefore)} className="size-5" />
+                <span className="font-medium">{p.label}</span>
+              </label>
+            )
+          })}
+          <Button loading={save.isPending} onClick={() => save.mutate()}>Salvar lembretes</Button>
+        </div>
+      )}
+    </section>
   )
 }
 

@@ -18,7 +18,7 @@ export function Tabs<T extends string>({ tabs, active, onChange }: Props<T>) {
           onClick={() => onChange(t.id)}
           className={clsx(
             'h-10 shrink-0 rounded-lg px-4 text-sm font-semibold transition',
-            t.id === active ? 'bg-white shadow-sm' : 'text-muted hover:text-ink',
+            t.id === active ? 'bg-surface shadow-sm' : 'text-muted hover:text-ink',
           )}
         >
           {t.label}

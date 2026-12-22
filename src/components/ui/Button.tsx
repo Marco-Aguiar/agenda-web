@@ -16,7 +16,7 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 const variants: Record<Variant, string> = {
   primary: 'bg-brand text-on-brand hover:brightness-110',
   accent: 'bg-accent text-on-accent hover:brightness-105',
-  secondary: 'border border-line bg-white text-ink hover:bg-tile',
+  secondary: 'border border-line bg-surface text-ink hover:bg-line/40',
   ghost: 'text-ink hover:bg-ink/5',
   danger: 'bg-pole text-white hover:brightness-110',
 }

@@ -34,7 +34,7 @@ export function CatalogPage() {
       ) : (
         <ul className="flex flex-col gap-3">
           {query.data.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4">
+            <li key={item.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-bold">{item.name}</p>

@@ -2,8 +2,8 @@ import { ApiError, request } from './client'
 import { staffSession } from './session'
 import type {
   Appointment, AppNotification, AuthResponse, BusinessHour, CatalogItem, CreateProfessionalRequest, Customer,
-  ExceptionRequest, MeResponse, Offer, Professional, ScheduleException, SignupRequest, Tenant, UpdateProfessionalRequest,
-  UpdateTenantRequest, WorkWindow,
+  ExceptionRequest, MeResponse, Offer, Professional, ReminderRule, ScheduleException, SignupRequest, Tenant,
+  UpdateProfessionalRequest, UpdateTenantRequest, WorkWindow,
 } from './types'
 
 /** Chamada autenticada do painel. Se o token expirou (401), encerra a sessão e o app volta para o login. */
@@ -21,6 +21,10 @@ export const authApi = {
   login: (email: string, password: string) =>
     request<AuthResponse>('/api/auth/login', { method: 'POST', body: { email, password } }),
   me: () => staff<MeResponse>('/api/auth/me'),
+  forgotPassword: (email: string) =>
+    request<void>('/api/auth/forgot-password', { method: 'POST', body: { email } }),
+  resetPassword: (token: string, newPassword: string) =>
+    request<void>('/api/auth/reset-password', { method: 'POST', body: { token, newPassword } }),
 }
 
 export const tenantApi = {
@@ -28,6 +32,8 @@ export const tenantApi = {
   update: (body: UpdateTenantRequest) => staff<Tenant>('/api/tenant', 'PUT', body),
   hours: () => staff<BusinessHour[]>('/api/tenant/business-hours'),
   saveHours: (hours: BusinessHour[]) => staff<BusinessHour[]>('/api/tenant/business-hours', 'PUT', hours),
+  reminderRules: () => staff<ReminderRule[]>('/api/tenant/reminder-rules'),
+  saveReminderRules: (rules: ReminderRule[]) => staff<ReminderRule[]>('/api/tenant/reminder-rules', 'PUT', rules),
 }
 
 export const catalogApi = {

@@ -29,7 +29,7 @@ export function WeeklyRangesEditor({ value, onChange, emptyLabel = 'Não trabalh
       {WEEK_ORDER.map((wd) => {
         const rows = ofDay(wd)
         return (
-          <div key={wd} className="rounded-xl border border-line bg-white p-3">
+          <div key={wd} className="rounded-xl border border-line bg-surface p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="font-bold">{WEEKDAYS_LONG[wd]}</p>
               {rows.length === 0 && <span className="text-sm text-muted">{emptyLabel}</span>}
@@ -42,12 +42,12 @@ export function WeeklyRangesEditor({ value, onChange, emptyLabel = 'Não trabalh
                 <label className="sr-only" htmlFor={`s-${wd}-${index}`}>{WEEKDAYS_LONG[wd]}: início</label>
                 <input id={`s-${wd}-${index}`} type="time" value={minutesToClock(r.startMin)} step={300}
                   onChange={(e) => { const m = clockToMinutes(e.target.value); if (m !== null) update(index, { startMin: m }) }}
-                  className="h-11 flex-1 rounded-lg border border-line bg-white px-3" />
+                  className="h-11 flex-1 rounded-lg border border-line bg-surface px-3" />
                 <span className="text-muted">até</span>
                 <label className="sr-only" htmlFor={`e-${wd}-${index}`}>{WEEKDAYS_LONG[wd]}: fim</label>
                 <input id={`e-${wd}-${index}`} type="time" value={minutesToClock(r.endMin)} step={300}
                   onChange={(e) => { const m = clockToMinutes(e.target.value); if (m !== null) update(index, { endMin: m }) }}
-                  className="h-11 flex-1 rounded-lg border border-line bg-white px-3" />
+                  className="h-11 flex-1 rounded-lg border border-line bg-surface px-3" />
                 <button type="button" aria-label={`Remover faixa de ${WEEKDAYS_LONG[wd]}`} onClick={() => onChange(value.filter((_, i) => i !== index))}
                   className="grid size-11 shrink-0 place-items-center rounded-lg text-pole hover:bg-pole-soft">
                   <Trash2 className="size-5" aria-hidden />

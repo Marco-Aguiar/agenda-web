@@ -75,7 +75,7 @@ export function SlotPicker({ itemId, professionalId, onPick }: Props) {
                 onClick={() => { setDate(d); setSearchAt(null) }}
                 className={clsx(
                   'flex w-16 shrink-0 flex-col items-center rounded-xl border py-2 transition',
-                  selected ? 'border-brand bg-brand text-on-brand' : 'border-line bg-white hover:border-brand/50',
+                  selected ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface hover:border-brand/50',
                 )}
               >
                 <span className="text-xs font-medium">{d === today ? 'hoje' : WEEKDAYS_SHORT[wd]}</span>
@@ -123,7 +123,7 @@ function Results({ data, onPick, onMore, timezone }: {
   }
   if (data.suggestions.length === 0) {
     return (
-      <div className="rounded-2xl border border-line bg-white p-4 text-[15px]">
+      <div className="rounded-2xl border border-line bg-surface p-4 text-[15px]">
         <p className="font-bold">Não há horários livres a partir daí</p>
         <p className="mt-1 text-muted">Tente outro dia. Só é possível agendar até 30 dias à frente.</p>
       </div>
@@ -139,7 +139,7 @@ function Results({ data, onPick, onMore, timezone }: {
             <button
               type="button"
               onClick={() => onPick(s)}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3 text-left transition hover:border-brand"
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left transition hover:border-brand"
             >
               <span className="font-semibold">{whenShort(s.startAt, timezone)}</span>
               <span className="text-sm text-muted">{s.professionalName}</span>

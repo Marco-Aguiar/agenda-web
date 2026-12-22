@@ -39,7 +39,7 @@ export function NotificationsBell() {
         {unread > 0 && <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-pole px-1 text-[10px] font-bold text-white">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-line bg-white p-2 text-ink shadow-xl">
+        <div className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-line bg-surface p-2 text-ink shadow-xl">
           <p className="px-3 py-2 text-sm font-bold">Notificações</p>
           {items.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted">Nada por aqui ainda. Novos agendamentos e cancelamentos aparecem neste lugar.</p>

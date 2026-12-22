@@ -8,7 +8,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { TextField } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { EmptyState, ErrorNote, PageHeader, Spinner } from '../../components/ui/feedback'
+import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui/feedback'
 import { useToast } from '../../components/ui/Toast'
 import { isEmail, maskPhone } from '../../lib/format'
 
@@ -48,7 +48,7 @@ export function TeamPage() {
       <PageHeader title="Equipe" subtitle="Cada profissional tem o próprio login e define os próprios horários."
         actions={<Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setOpen(true)}>Novo profissional</Button>} />
 
-      {query.isPending && <Spinner />}
+      {query.isPending && <TeamSkeleton />}
       {query.isError && <ErrorNote error={query.error} onRetry={() => query.refetch()} />}
       {query.data && (query.data.length === 0 ? (
         <EmptyState title="Nenhum profissional ainda" action={<Button onClick={() => setOpen(true)}>Cadastrar o primeiro</Button>}>
@@ -58,7 +58,7 @@ export function TeamPage() {
         <ul className="flex flex-col gap-3">
           {query.data.map((p) => (
             <li key={p.id}>
-              <Link to={`/painel/equipe/${p.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4 transition hover:border-brand">
+              <Link to={`/painel/equipe/${p.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 transition hover:border-brand">
                 <div>
                   <div className="flex items-center gap-2">
                     <p className="font-bold">{p.displayName}</p>
@@ -84,5 +84,22 @@ export function TeamPage() {
         </form>
       </Modal>
     </>
+  )
+}
+
+function TeamSkeleton() {
+  return (
+    <ul className="flex flex-col gap-3" aria-busy="true">
+      {[0, 1, 2].map((i) => (
+        <li key={i} className="flex items-center justify-between rounded-2xl border border-line bg-surface p-4">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-5 w-36" />
+            <Skeleton className="h-4 w-44" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+          <Skeleton className="size-5 rounded-full" />
+        </li>
+      ))}
+    </ul>
   )
 }

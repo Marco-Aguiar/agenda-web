@@ -27,7 +27,7 @@ export function Field({ label, hint, error, children, className }: FieldProps) {
   )
 }
 
-const control = 'h-11 w-full rounded-lg border border-line bg-white px-3 text-[15px] placeholder:text-muted/70 disabled:bg-tile disabled:text-muted'
+const control = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-[15px] text-ink placeholder:text-muted/70 disabled:bg-line/30 disabled:text-muted'
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
   label: string

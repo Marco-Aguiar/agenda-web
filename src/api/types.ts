@@ -56,7 +56,11 @@ export interface PublicInfo {
   name: string; slug: string; logoUrl: string | null; primaryColor: string | null; secondaryColor: string | null
   address: string | null; phone: string | null; timezone: string; hours: BusinessHour[]
   items: PublicItem[]; professionals: PublicProfessional[]
+  minCancelNoticeMin: number
 }
+
+export type ReminderChannel = 'WHATSAPP' | 'EMAIL'
+export interface ReminderRule { minutesBefore: number; channel: ReminderChannel }
 export interface SlotView { professionalId: string; professionalName: string; startAt: string; localStart: string }
 export interface AvailabilityResponse { available: boolean; exact: SlotView | null; suggestions: SlotView[] }
 export interface HoldRequest { itemId: string; professionalId?: string | null; at: string; name: string; email: string; phone: string }

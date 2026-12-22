@@ -11,7 +11,7 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { TextField } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { EmptyState, ErrorNote, Spinner } from '../../components/ui/feedback'
+import { EmptyState, ErrorNote, Skeleton, Spinner } from '../../components/ui/feedback'
 import { useToast } from '../../components/ui/Toast'
 import { maskPhone, money } from '../../lib/format'
 import { whenShort } from '../../lib/time'
@@ -148,7 +148,7 @@ function List({ token, onExpired, onLogout }: { token: string; onExpired: () => 
     }
   }
 
-  if (query.isPending) return <Spinner />
+  if (query.isPending) return <MyAppointmentsSkeleton />
   if (query.isError) return <ErrorNote error={query.error} onRetry={() => query.refetch()} />
 
   return (
@@ -159,17 +159,24 @@ function List({ token, onExpired, onLogout }: { token: string; onExpired: () => 
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3">
-          {query.data.map((a) => (
-            <li key={a.id} className="rounded-2xl border border-line bg-white p-4">
+          {query.data.map((a) => {
+            const deadlineMs = new Date(a.startAt).getTime() - info.minCancelNoticeMin * 60 * 1000
+            const pastDeadline = info.minCancelNoticeMin > 0 && Date.now() > deadlineMs
+            return (
+            <li key={a.id} className="rounded-2xl border border-line bg-surface p-4">
               <p className="font-display text-lg font-extrabold">{a.serviceName}</p>
               <p className="text-[15px]">{whenShort(a.startAt, info.timezone)} com {a.professionalName}</p>
               <p className="text-sm text-muted">{money(a.priceCents)}, pago no local</p>
+              {pastDeadline && (
+                <p className="mt-2 text-xs text-muted">Cancelamento ou remarcação fora do prazo mínimo ({info.minCancelNoticeMin} min de antecedência).</p>
+              )}
               <div className="mt-3 flex gap-2">
-                <Button size="sm" variant="secondary" onClick={() => setToReschedule(a)}>Remarcar</Button>
-                <Button size="sm" variant="ghost" onClick={() => setToCancel(a)}>Cancelar</Button>
+                <Button size="sm" variant="secondary" onClick={() => setToReschedule(a)} disabled={pastDeadline}>Remarcar</Button>
+                <Button size="sm" variant="ghost" onClick={() => setToCancel(a)} disabled={pastDeadline}>Cancelar</Button>
               </div>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
       <Button variant="ghost" onClick={onLogout}>Sair desta área</Button>
@@ -191,5 +198,23 @@ function List({ token, onExpired, onLogout }: { token: string; onExpired: () => 
         )}
       </Modal>
     </>
+  )
+}
+
+function MyAppointmentsSkeleton() {
+  return (
+    <ul className="flex flex-col gap-3" aria-busy="true">
+      {[0, 1].map((i) => (
+        <li key={i} className="rounded-2xl border border-line bg-surface p-4">
+          <Skeleton className="mb-2 h-6 w-36" />
+          <Skeleton className="mb-1 h-4 w-56" />
+          <Skeleton className="h-4 w-20" />
+          <div className="mt-3 flex gap-2">
+            <Skeleton className="h-8 w-24 rounded-lg" />
+            <Skeleton className="h-8 w-20 rounded-lg" />
+          </div>
+        </li>
+      ))}
+    </ul>
   )
 }

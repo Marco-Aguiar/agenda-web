@@ -9,7 +9,7 @@ import {
   Users,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
 import { NotificationsBell } from './NotificationsBell'
 
@@ -22,6 +22,7 @@ interface NavItem {
 
 export function AdminLayout() {
   const { me, tenant, isOwner, logout } = useAuth()
+  const location = useLocation()
 
   const items: NavItem[] = isOwner
     ? [
@@ -144,12 +145,14 @@ export function AdminLayout() {
         </header>
 
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-5 lg:pb-10">
-          <Outlet />
+          <div key={location.key} className="animate-page-enter">
+            <Outlet />
+          </div>
         </main>
 
         <nav
           aria-label="Principal"
-          className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-white pt-1 lg:hidden"
+          className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-tile pt-1 lg:hidden"
           style={{
             gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`,
           }}

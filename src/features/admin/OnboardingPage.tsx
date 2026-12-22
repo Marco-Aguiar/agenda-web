@@ -113,7 +113,7 @@ export function OnboardingPage() {
         subtitle="Configure seu estabelecimento para começar a receber agendamentos."
       />
 
-      <div className="mb-5 rounded-xl border border-line bg-white p-4">
+      <div className="mb-5 rounded-xl border border-line bg-surface p-4">
         <div className="mb-2 flex items-center justify-between gap-3">
           <p className="font-semibold">Progresso da configuração</p>
           <span className="text-sm text-muted">
@@ -140,7 +140,7 @@ export function OnboardingPage() {
         {steps.map((step, index) => (
           <li
             key={step.title}
-            className="flex gap-4 rounded-2xl border border-line bg-white p-4"
+            className="flex gap-4 rounded-2xl border border-line bg-surface p-4"
           >
             <span
               className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-full ${
@@ -175,7 +175,7 @@ export function OnboardingPage() {
           </li>
         ))}
 
-        <li className="flex gap-4 rounded-2xl border border-line bg-white p-4">
+        <li className="flex gap-4 rounded-2xl border border-line bg-surface p-4">
           <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-line text-muted">
             <Circle className="size-3" aria-hidden />
           </span>

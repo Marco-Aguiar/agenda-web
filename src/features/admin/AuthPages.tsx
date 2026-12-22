@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { authApi } from '../../api/staff'
 import { staffSession } from '../../api/session'
@@ -15,7 +15,7 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle: str
     <div className="min-h-dvh bg-tile">
       <div className="checker h-24" aria-hidden />
       <main className="mx-auto -mt-8 max-w-md px-5 pb-12">
-        <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
+        <div className="rounded-2xl border border-line bg-surface p-6 shadow-sm">
           <h1 className="text-2xl font-extrabold">{title}</h1>
           <p className="mb-5 mt-1 text-[15px] text-muted">{subtitle}</p>
           {children}
@@ -29,6 +29,7 @@ export function LoginPage() {
   const token = useStaffToken()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { state } = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -54,11 +55,107 @@ export function LoginPage() {
   return (
     <AuthFrame title="Entrar no painel" subtitle="Use o e-mail e a senha do seu cadastro.">
       <form onSubmit={submit} className="flex flex-col gap-4">
+        {state?.message && <p className="rounded-lg bg-tonic-soft px-3 py-2 text-sm text-tonic">{state.message}</p>}
         <TextField label="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" required />
         <TextField label="Senha" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         {failure !== null && <ErrorNote error={failure} />}
         <Button type="submit" size="lg" loading={loading}>Entrar</Button>
         <p className="text-center text-sm text-muted">Ainda não tem conta? <Link to="/painel/cadastro" className="font-semibold text-ink underline">Cadastre seu estabelecimento</Link></p>
+        <p className="text-center text-sm text-muted"><Link to="/painel/esqueci-senha" className="font-semibold text-ink underline">Esqueci minha senha</Link></p>
+      </form>
+    </AuthFrame>
+  )
+}
+
+export function ForgotPasswordPage() {
+  const token = useStaffToken()
+  const [email, setEmail] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [failure, setFailure] = useState<unknown>(null)
+
+  if (token) return <Navigate to="/painel" replace />
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!isEmail(email)) return setFailure(new Error('Informe um e-mail válido'))
+    setLoading(true); setFailure(null)
+    try {
+      await authApi.forgotPassword(email.trim())
+      setSent(true)
+    } catch (error) {
+      setFailure(error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (sent) {
+    return (
+      <AuthFrame title="Verifique seu e-mail" subtitle="Se o e-mail estiver cadastrado, você receberá as instruções em breve.">
+        <Link to="/painel/login" className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-line bg-surface font-semibold hover:bg-line/40">
+          Voltar para o login
+        </Link>
+      </AuthFrame>
+    )
+  }
+
+  return (
+    <AuthFrame title="Redefinir senha" subtitle="Informe o e-mail da sua conta. Enviaremos um link para você criar uma nova senha.">
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <TextField label="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" />
+        {failure !== null && <ErrorNote error={failure} />}
+        <Button type="submit" size="lg" loading={loading}>Enviar link</Button>
+        <p className="text-center text-sm text-muted"><Link to="/painel/login" className="font-semibold text-ink underline">Voltar para o login</Link></p>
+      </form>
+    </AuthFrame>
+  )
+}
+
+export function ResetPasswordPage() {
+  const token = useStaffToken()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const resetToken = params.get('token') ?? ''
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [failure, setFailure] = useState<unknown>(null)
+
+  if (token) return <Navigate to="/painel" replace />
+
+  if (!resetToken) {
+    return (
+      <AuthFrame title="Link inválido" subtitle="Este link de redefinição de senha é inválido ou expirou.">
+        <Link to="/painel/esqueci-senha" className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-line bg-surface font-semibold hover:bg-line/40">
+          Solicitar novo link
+        </Link>
+      </AuthFrame>
+    )
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (password.length < 8) return setFailure(new Error('A senha precisa ter pelo menos 8 caracteres'))
+    if (password !== confirm) return setFailure(new Error('As senhas não coincidem'))
+    setLoading(true); setFailure(null)
+    try {
+      await authApi.resetPassword(resetToken, password)
+      navigate('/painel/login', { replace: true, state: { message: 'Senha redefinida. Entre com a nova senha.' } })
+    } catch (error) {
+      setFailure(error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <AuthFrame title="Nova senha" subtitle="Escolha uma senha com pelo menos 8 caracteres.">
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <TextField label="Nova senha" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" hint="Pelo menos 8 caracteres." />
+        <TextField label="Confirmar senha" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
+        {failure !== null && <ErrorNote error={failure} />}
+        <Button type="submit" size="lg" loading={loading}>Redefinir senha</Button>
       </form>
     </AuthFrame>
   )

@@ -37,7 +37,7 @@ export function BookingPage() {
 
   if (info.items.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-line bg-white p-6 text-center">
+      <div className="rounded-2xl border border-dashed border-line bg-surface p-6 text-center">
         <h2 className="text-lg font-bold">Agenda ainda não disponível</h2>
         <p className="mt-1 text-muted">Este estabelecimento ainda não cadastrou serviços para agendamento online.{info.phone ? ` Ligue para ${info.phone}.` : ''}</p>
       </div>
@@ -70,7 +70,7 @@ export function BookingPage() {
                 <button
                   type="button"
                   onClick={() => { setItem(it); setProfessional(null); setSlot(null); setNotice(null); setStep('professional') }}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3.5 text-left transition hover:border-brand"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-left transition hover:border-brand"
                 >
                   <span>
                     <span className="block font-bold">{it.name}</span>
@@ -153,7 +153,7 @@ export function BookingPage() {
 
 function Chip({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="rounded-full border border-line bg-white px-3 py-1 text-sm font-medium hover:border-brand">
+    <button type="button" onClick={onClick} className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-medium hover:border-brand">
       {label}
     </button>
   )
@@ -161,7 +161,7 @@ function Chip({ label, onClick }: { label: string; onClick: () => void }) {
 
 function ChoiceCard({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3.5 text-left transition hover:border-brand">
+    <button type="button" onClick={onClick} className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 text-left transition hover:border-brand">
       <span>
         <span className="block font-bold">{title}</span>
         <span className="block text-sm text-muted">{detail}</span>
@@ -211,7 +211,7 @@ function DetailsStep({ item, slot, onHeld, onSlotTaken }: {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <h1 className="text-2xl font-extrabold">Seus dados</h1>
-      <div className="rounded-xl border border-line bg-white p-4 text-[15px]">
+      <div className="rounded-xl border border-line bg-surface p-4 text-[15px]">
         <p className="font-bold">{item.name} com {slot.professionalName}</p>
         <p>{whenShort(slot.startAt, info.timezone)}</p>
       </div>
@@ -238,11 +238,20 @@ function CodeStep({ hold, onConfirmed, onExpired }: {
   const [code, setCode] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
+  const [resendCooldown, setResendCooldown] = useState(0)
+  const [resending, setResending] = useState(false)
+  const [resentOk, setResentOk] = useState(false)
 
   useEffect(() => {
     const timer = setInterval(() => setRemaining(secondsUntil(hold.holdExpiresAt)), 1000)
     return () => clearInterval(timer)
   }, [hold.holdExpiresAt])
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000)
+    return () => clearTimeout(t)
+  }, [resendCooldown])
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -260,6 +269,21 @@ function CodeStep({ hold, onConfirmed, onExpired }: {
     }
   }
 
+  async function resend() {
+    setResending(true)
+    setResentOk(false)
+    try {
+      await publicApi.resendCode(slug, hold.appointmentId)
+      setCode('')
+      setResentOk(true)
+      setResendCooldown(60)
+    } catch {
+      // silent — backend unavailability is rare; user can retry
+    } finally {
+      setResending(false)
+    }
+  }
+
   const expired = remaining === 0
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
@@ -273,11 +297,17 @@ function CodeStep({ hold, onConfirmed, onExpired }: {
         label="Código de 6 números" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
         inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="text-center font-display text-2xl tracking-[0.4em]" disabled={expired}
       />
+      {resentOk && <p className="text-sm text-tonic">Novo código enviado para o seu WhatsApp.</p>}
       {failure !== null && <ErrorNote error={failure} />}
       {expired ? (
         <Button size="lg" onClick={onExpired}>Escolher o horário de novo</Button>
       ) : (
-        <Button type="submit" size="lg" loading={submitting} disabled={code.length !== 6}>Confirmar agendamento</Button>
+        <>
+          <Button type="submit" size="lg" loading={submitting} disabled={code.length !== 6}>Confirmar agendamento</Button>
+          <Button type="button" variant="ghost" loading={resending} disabled={resendCooldown > 0} onClick={resend}>
+            {resendCooldown > 0 ? `Reenviar código (${resendCooldown}s)` : 'Reenviar código'}
+          </Button>
+        </>
       )}
     </form>
   )

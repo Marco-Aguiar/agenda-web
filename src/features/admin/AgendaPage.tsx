@@ -9,7 +9,7 @@ import type { Tone } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { SelectField } from '../../components/ui/Field'
-import { EmptyState, ErrorNote, PageHeader, Spinner } from '../../components/ui/feedback'
+import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui/feedback'
 import { useToast } from '../../components/ui/Toast'
 import { formatPhone, money, whatsappLink } from '../../lib/format'
 import { addDays, dateLong, timeOf, todayIn } from '../../lib/time'
@@ -45,12 +45,25 @@ export function AgendaPage() {
   const run = useMutation({
     mutationFn: ({ kind, appointment }: Action) =>
       kind === 'complete' ? appointmentApi.complete(appointment.id) : kind === 'noShow' ? appointmentApi.noShow(appointment.id) : appointmentApi.cancel(appointment.id),
+    onMutate: async ({ kind, appointment }) => {
+      await queryClient.cancelQueries({ queryKey: ['agenda', date, professionalId] })
+      const previous = queryClient.getQueryData<Appointment[]>(['agenda', date, professionalId])
+      const nextStatus: AppointmentStatus = kind === 'complete' ? 'COMPLETED' : kind === 'noShow' ? 'NO_SHOW' : 'CANCELLED'
+      queryClient.setQueryData<Appointment[]>(['agenda', date, professionalId], (old) =>
+        old?.map((a) => a.id === appointment.id ? { ...a, status: nextStatus } : a),
+      )
+      setPending(null)
+      return { previous }
+    },
     onSuccess: (_d, { kind }) => {
       toast.success(kind === 'complete' ? 'Atendimento concluído.' : kind === 'noShow' ? 'Falta registrada.' : 'Agendamento cancelado. O cliente foi avisado.')
-      setPending(null)
-      queryClient.invalidateQueries({ queryKey: ['agenda'] })
     },
-    onError: (e) => { toast.error(e); setPending(null) },
+    onError: (e, _vars, ctx) => {
+      if (ctx?.previous) queryClient.setQueryData(['agenda', date, professionalId], ctx.previous)
+      toast.error(e)
+      setPending(null)
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['agenda'] }),
   })
 
   const items = agenda.data ?? []
@@ -67,7 +80,7 @@ export function AgendaPage() {
         <Button variant="secondary" size="sm" onClick={() => setDate(today)} disabled={date === today}>Hoje</Button>
         <Button variant="secondary" size="sm" aria-label="Próximo dia" onClick={() => setDate(addDays(date, 1))} icon={<ChevronRight className="size-4" aria-hidden />} />
         <label className="sr-only" htmlFor="agenda-date">Escolher data</label>
-        <input id="agenda-date" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-9 rounded-lg border border-line bg-white px-2 text-sm" />
+        <input id="agenda-date" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-9 rounded-lg border border-line bg-surface px-2 text-sm" />
         {isOwner && (professionals.data?.length ?? 0) > 1 && (
           <div className="ml-auto min-w-44">
             <SelectField label="Profissional" value={professionalId} onChange={(e) => setProfessionalId(e.target.value)}>
@@ -78,16 +91,16 @@ export function AgendaPage() {
         )}
       </div>
 
-      {agenda.isPending && <Spinner />}
+      {agenda.isPending && <AgendaSkeleton />}
       {agenda.isError && <ErrorNote error={agenda.error} onRetry={() => agenda.refetch()} />}
       {agenda.data && (
         <>
           <div className="mb-4 grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-line bg-white p-3">
+            <div className="rounded-xl border border-line bg-surface p-3">
               <p className="text-sm text-muted">Atendimentos</p>
               <p className="font-display text-2xl font-extrabold">{active.length}</p>
             </div>
-            <div className="rounded-xl border border-line bg-white p-3">
+            <div className="rounded-xl border border-line bg-surface p-3">
               <p className="text-sm text-muted">Valor previsto</p>
               <p className="font-display text-2xl font-extrabold">{money(revenue)}</p>
             </div>
@@ -101,7 +114,7 @@ export function AgendaPage() {
                 const started = new Date(a.startAt).getTime() <= now
                 const s = STATUS[a.status]
                 return (
-                  <li key={a.id} className="flex gap-4 rounded-2xl border border-line bg-white p-4">
+                  <li key={a.id} className="flex gap-4 rounded-2xl border border-line bg-surface p-4">
                     <div className="w-14 shrink-0 text-center">
                       <p className="font-display text-xl font-extrabold">{timeOf(a.startAt, tz)}</p>
                     </div>
@@ -148,5 +161,32 @@ export function AgendaPage() {
         )}
       </ConfirmDialog>
     </>
+  )
+}
+
+function AgendaSkeleton() {
+  return (
+    <div>
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        {[0, 1].map((i) => (
+          <div key={i} className="rounded-xl border border-line bg-surface p-3">
+            <Skeleton className="mb-2 h-4 w-24" />
+            <Skeleton className="h-8 w-16" />
+          </div>
+        ))}
+      </div>
+      <ul className="flex flex-col gap-3" aria-busy="true">
+        {[0, 1, 2].map((i) => (
+          <li key={i} className="flex gap-4 rounded-2xl border border-line bg-surface p-4">
+            <Skeleton className="h-7 w-14 shrink-0" />
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-5 w-36" />
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-4 w-20" />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

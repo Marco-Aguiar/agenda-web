@@ -153,7 +153,7 @@ function DaysTab({ id }: { id: string }) {
   const holiday = isNationalHoliday(day)
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={(e: FormEvent) => { e.preventDefault(); add.mutate() }} className="flex max-w-md flex-col gap-4 rounded-2xl border border-line bg-white p-4">
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); add.mutate() }} className="flex max-w-md flex-col gap-4 rounded-2xl border border-line bg-surface p-4">
         <TextField label="Dia" type="date" value={day} min={today} onChange={(e) => e.target.value && setDay(e.target.value)} />
         {holiday && kind === 'OFF' && <p className="rounded-lg bg-tonic-soft p-3 text-sm text-tonic">Este dia é feriado nacional: por padrão já não há expediente. Você só precisa marcar se for trabalhar.</p>}
         <SelectField label="O que acontece neste dia?" value={kind} onChange={(e) => setKind(e.target.value as ExceptionKind)}>
@@ -181,7 +181,7 @@ function DaysTab({ id }: { id: string }) {
         {list.data && (list.data.length === 0 ? <EmptyState title="Nenhuma folga ou dia especial">Feriados nacionais já ficam sem expediente automaticamente.</EmptyState> : (
           <ul className="flex flex-col gap-2">
             {list.data.map((e) => (
-              <li key={e.id} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
+              <li key={e.id} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
                 <div>
                   <p className="font-semibold capitalize">{dateLong(e.day)}</p>
                   <p className="text-sm text-muted">
@@ -252,7 +252,7 @@ function ServicesTab({ id }: { id: string }) {
       {items.map((item) => {
         const r = row(item)
         return (
-          <div key={item.id} className="rounded-xl border border-line bg-white p-4">
+          <div key={item.id} className="rounded-xl border border-line bg-surface p-4">
             <label className="flex items-center gap-3">
               <input type="checkbox" checked={r.include} onChange={(e) => patch(item, { include: e.target.checked })} className="size-5" />
               <span className="font-bold">{item.name}</span>

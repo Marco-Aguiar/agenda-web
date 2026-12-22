@@ -31,4 +31,7 @@ export const publicApi = {
 
   reschedule: (slug: string, token: string, id: string, body: RescheduleRequest) =>
     request<PublicAppointment>(`${base(slug)}/me/appointments/${id}/reschedule`, { method: 'POST', token, body }),
+
+  resendCode: (slug: string, appointmentId: string) =>
+    request<void>(`${base(slug)}/appointments/${appointmentId}/resend-code`, { method: 'POST' }),
 }
