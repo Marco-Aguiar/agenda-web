@@ -5,6 +5,7 @@ import type { FormEvent } from 'react'
 import { tenantApi } from '../../api/staff'
 import type { ReminderRule } from '../../api/types'
 import { useAuth } from '../../auth/AuthProvider'
+import { usePermission } from '../../auth/usePermission'
 import { Button } from '../../components/ui/Button'
 import { TextField } from '../../components/ui/Field'
 import { ErrorNote, PageHeader, Spinner } from '../../components/ui/feedback'
@@ -16,6 +17,7 @@ import { WeeklyRangesEditor } from './WeeklyRangesEditor'
 
 export function SettingsPage() {
   const { me, tenant } = useAuth()
+  const { can } = usePermission()
   const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -75,6 +77,7 @@ export function SettingsPage() {
         </div>
       </section>
 
+      <fieldset disabled={!can('tenant:write')} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
       <form onSubmit={submit} className="mb-8 flex max-w-xl flex-col gap-4">
         <h2 className="text-lg font-bold">Dados do estabelecimento</h2>
         <TextField label="Nome" value={form.name} onChange={set('name')} />
@@ -91,6 +94,7 @@ export function SettingsPage() {
           hint="Deixe em branco enquanto o WhatsApp não estiver conectado. É o 'Phone number ID' do painel da Meta." />
         <Button type="submit" loading={save.isPending}>Salvar ajustes</Button>
       </form>
+      </fieldset>
 
       <ReminderRules />
 
@@ -107,6 +111,7 @@ const REMINDER_PRESETS: { minutesBefore: number; label: string }[] = [
 
 function ReminderRules() {
   const { me } = useAuth()
+  const { can } = usePermission()
   const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -136,6 +141,7 @@ function ReminderRules() {
       {query.isPending && <Spinner />}
       {query.isError && <ErrorNote error={query.error} onRetry={() => query.refetch()} />}
       {query.data !== undefined && (
+        <fieldset disabled={!can('tenant:write')} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
         <div className="flex flex-col gap-3">
           {REMINDER_PRESETS.map((p) => {
             const checked = rules.some((r) => r.minutesBefore === p.minutesBefore && r.channel === 'WHATSAPP')
@@ -148,6 +154,7 @@ function ReminderRules() {
           })}
           <Button loading={save.isPending} onClick={() => save.mutate()}>Salvar lembretes</Button>
         </div>
+        </fieldset>
       )}
     </section>
   )
@@ -155,6 +162,7 @@ function ReminderRules() {
 
 function BusinessHours() {
   const { me } = useAuth()
+  const { can } = usePermission()
   const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -179,11 +187,13 @@ function BusinessHours() {
       {hours.isPending && <Spinner />}
       {hours.isError && <ErrorNote error={hours.error} onRetry={() => hours.refetch()} />}
       {hours.data && (
+        <fieldset disabled={!can('tenant:write')} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
         <div className="flex flex-col gap-4">
           <WeeklyRangesEditor value={value} onChange={(v) => { setValue(v); setError(null) }} emptyLabel="Fechado" />
           {error && <p role="alert" className="text-sm text-pole">{error}</p>}
           <Button loading={save.isPending} onClick={() => { const e = validateRanges(value); setError(e); if (!e) save.mutate() }}>Salvar horário de funcionamento</Button>
         </div>
+        </fieldset>
       )}
     </section>
   )
