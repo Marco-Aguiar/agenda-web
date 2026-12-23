@@ -13,6 +13,7 @@ interface AuthValue {
   isOwner: boolean
   canManage: boolean // OWNER ou MANAGER
   logout: () => void
+  switchTenant: (tenantId: string) => Promise<void>
 }
 
 const Ctx = createContext<AuthValue | null>(null)
@@ -39,9 +40,15 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
     queryClient.clear()
   }, [queryClient])
 
+  const switchTenant = useCallback(async (tenantId: string) => {
+    const { token } = await authApi.switchTenant(tenantId)
+    queryClient.clear()
+    staffSession.set(token)
+  }, [queryClient])
+
   const value = useMemo<AuthValue | null>(
-    () => (me.data && tenant.data ? { me: me.data, tenant: tenant.data, isOwner: me.data.role === 'OWNER', canManage: me.data.role === 'OWNER' || me.data.role === 'MANAGER', logout } : null),
-    [me.data, tenant.data, logout],
+    () => (me.data && tenant.data ? { me: me.data, tenant: tenant.data, isOwner: me.data.role === 'OWNER', canManage: me.data.role === 'OWNER' || me.data.role === 'MANAGER', logout, switchTenant } : null),
+    [me.data, tenant.data, logout, switchTenant],
   )
 
   if (!token) return <Navigate to="/painel/login" replace />

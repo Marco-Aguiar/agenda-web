@@ -30,6 +30,8 @@ export const authApi = {
     request<void>('/api/auth/forgot-password', { method: 'POST', body: { email } }),
   resetPassword: (token: string, newPassword: string) =>
     request<void>('/api/auth/reset-password', { method: 'POST', body: { token, newPassword } }),
+  switchTenant: (tenantId: string) =>
+    staff<{ token: string }>('/api/auth/switch-tenant', 'POST', { tenantId }),
 }
 
 export const tenantApi = {

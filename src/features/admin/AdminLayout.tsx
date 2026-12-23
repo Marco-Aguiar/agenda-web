@@ -21,7 +21,7 @@ interface NavItem {
 }
 
 export function AdminLayout() {
-  const { me, tenant, canManage, logout } = useAuth()
+  const { me, tenant, canManage, logout, switchTenant } = useAuth()
   const location = useLocation()
 
   const items: NavItem[] = canManage
@@ -81,9 +81,36 @@ export function AdminLayout() {
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
       <aside className="hidden bg-brand text-on-brand lg:flex lg:flex-col">
         <div className="border-b border-white/[0.08] px-5 pb-5 pt-6">
-          <p className="font-display text-2xl font-semibold leading-tight tracking-tight">
-            {tenant.name}
-          </p>
+          {(me.tenants?.length ?? 0) > 1 ? (
+            <div className="group relative">
+              <button
+                type="button"
+                className="w-full text-left"
+                aria-label="Trocar estabelecimento"
+              >
+                <p className="font-display text-2xl font-semibold leading-tight tracking-tight underline decoration-white/30 decoration-dotted underline-offset-2">
+                  {tenant.name}
+                </p>
+              </button>
+              <div className="absolute left-0 top-full z-50 mt-1 hidden w-56 rounded-xl border border-white/10 bg-brand shadow-xl group-focus-within:block group-hover:block">
+                {me.tenants!.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => switchTenant(t.id)}
+                    className="w-full px-4 py-3 text-left text-sm hover:bg-white/10 first:rounded-t-xl last:rounded-b-xl"
+                  >
+                    <span className="font-medium">{t.name}</span>
+                    {t.id === me.tenantId && <span className="ml-2 text-xs opacity-60">ativo</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="font-display text-2xl font-semibold leading-tight tracking-tight">
+              {tenant.name}
+            </p>
+          )}
           <p className="mt-1 text-sm opacity-60">
             {me.name}
           </p>
