@@ -12,8 +12,11 @@ const RULES: Record<Action, StaffRole[]> = {
   'tenant:write': ['OWNER'],
 }
 
+export function checkPermission(role: StaffRole, action: Action): boolean {
+  return RULES[action].includes(role)
+}
+
 export function usePermission() {
   const { me } = useAuth()
-  const role = me.role
-  return { can: (action: Action) => RULES[action].includes(role) }
+  return { can: (action: Action) => checkPermission(me.role, action) }
 }
