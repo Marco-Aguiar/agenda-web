@@ -6,7 +6,7 @@ import type {
   UpdateProfessionalRequest, UpdateTenantRequest, WorkWindow,
 } from './types'
 
-/** Chamada autenticada do painel. Se o token expirou (401), encerra a sessão e o app volta para o login. */
+/** Chamada autenticada do painel. 401 encerra a sessão; 403 relançado para tratamento local. */
 async function staff<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
   try {
     return await request<T>(path, { method, body, token: staffSession.get() })
@@ -14,6 +14,11 @@ async function staff<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' 
     if (e instanceof ApiError && e.status === 401) staffSession.clear()
     throw e
   }
+}
+
+export class ForbiddenError extends Error {
+  readonly status = 403
+  constructor() { super('Sem permissão para esta ação.') }
 }
 
 export const authApi = {

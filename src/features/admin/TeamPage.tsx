@@ -3,6 +3,7 @@ import { ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../auth/AuthProvider'
 import { professionalApi } from '../../api/staff'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -18,7 +19,9 @@ export function TeamPage() {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ displayName: '', email: '', phone: '', password: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const query = useQuery({ queryKey: ['professionals'], queryFn: professionalApi.list })
+  const { me } = useAuth()
+  const tenantId = me.tenantId
+  const query = useQuery({ queryKey: ['professionals', tenantId], queryFn: professionalApi.list })
 
   const create = useMutation({
     mutationFn: () => professionalApi.create({ displayName: form.displayName.trim(), email: form.email.trim(), phone: form.phone || undefined, password: form.password }),
@@ -26,7 +29,7 @@ export function TeamPage() {
       toast.success('Profissional cadastrado. Agora defina os horários e serviços dele.')
       setOpen(false)
       setForm({ displayName: '', email: '', phone: '', password: '' })
-      queryClient.invalidateQueries({ queryKey: ['professionals'] })
+      queryClient.invalidateQueries({ queryKey: ['professionals', tenantId] })
     },
     onError: toast.error,
   })

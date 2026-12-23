@@ -26,7 +26,8 @@ const STATUS: Record<AppointmentStatus, { label: string; tone: Tone }> = {
 type Action = { kind: 'complete' | 'noShow' | 'cancel'; appointment: Appointment }
 
 export function AgendaPage() {
-  const { tenant, isOwner } = useAuth()
+  const { me, tenant, isOwner } = useAuth()
+  const tenantId = me.tenantId
   const tz = tenant.timezone
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -35,9 +36,9 @@ export function AgendaPage() {
   const [professionalId, setProfessionalId] = useState('')
   const [pending, setPending] = useState<Action | null>(null)
 
-  const professionals = useQuery({ queryKey: ['professionals'], queryFn: professionalApi.list, enabled: isOwner })
+  const professionals = useQuery({ queryKey: ['professionals', tenantId], queryFn: professionalApi.list, enabled: isOwner })
   const agenda = useQuery({
-    queryKey: ['agenda', date, professionalId],
+    queryKey: ['agenda', tenantId, date, professionalId],
     queryFn: () => appointmentApi.agenda(date, date, professionalId || undefined),
     refetchInterval: 30_000,
   })
@@ -46,10 +47,10 @@ export function AgendaPage() {
     mutationFn: ({ kind, appointment }: Action) =>
       kind === 'complete' ? appointmentApi.complete(appointment.id) : kind === 'noShow' ? appointmentApi.noShow(appointment.id) : appointmentApi.cancel(appointment.id),
     onMutate: async ({ kind, appointment }) => {
-      await queryClient.cancelQueries({ queryKey: ['agenda', date, professionalId] })
-      const previous = queryClient.getQueryData<Appointment[]>(['agenda', date, professionalId])
+      await queryClient.cancelQueries({ queryKey: ['agenda', tenantId, date, professionalId] })
+      const previous = queryClient.getQueryData<Appointment[]>(['agenda', tenantId, date, professionalId])
       const nextStatus: AppointmentStatus = kind === 'complete' ? 'COMPLETED' : kind === 'noShow' ? 'NO_SHOW' : 'CANCELLED'
-      queryClient.setQueryData<Appointment[]>(['agenda', date, professionalId], (old) =>
+      queryClient.setQueryData<Appointment[]>(['agenda', tenantId, date, professionalId], (old) =>
         old?.map((a) => a.id === appointment.id ? { ...a, status: nextStatus } : a),
       )
       setPending(null)
@@ -59,11 +60,11 @@ export function AgendaPage() {
       toast.success(kind === 'complete' ? 'Atendimento concluído.' : kind === 'noShow' ? 'Falta registrada.' : 'Agendamento cancelado. O cliente foi avisado.')
     },
     onError: (e, _vars, ctx) => {
-      if (ctx?.previous) queryClient.setQueryData(['agenda', date, professionalId], ctx.previous)
+      if (ctx?.previous) queryClient.setQueryData(['agenda', tenantId, date, professionalId], ctx.previous)
       toast.error(e)
       setPending(null)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['agenda'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['agenda', tenantId] }),
   })
 
   const items = agenda.data ?? []

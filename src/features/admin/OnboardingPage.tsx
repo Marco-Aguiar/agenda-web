@@ -8,20 +8,21 @@ import { PageHeader } from '../../components/ui/feedback'
 
 /** Primeiros passos para o dono: valida se o estabelecimento está pronto para receber agendamentos. */
 export function OnboardingPage() {
-  const { tenant } = useAuth()
+  const { me, tenant } = useAuth()
+  const tenantId = me.tenantId
 
   const catalog = useQuery({
-    queryKey: ['catalog'],
+    queryKey: ['catalog', tenantId],
     queryFn: catalogApi.list,
   })
 
   const team = useQuery({
-    queryKey: ['professionals'],
+    queryKey: ['professionals', tenantId],
     queryFn: professionalApi.list,
   })
 
   const hours = useQuery({
-    queryKey: ['business-hours'],
+    queryKey: ['business-hours', tenantId],
     queryFn: tenantApi.hours,
   })
 
@@ -30,14 +31,14 @@ export function OnboardingPage() {
 
   const offersQueries = useQueries({
     queries: activeProfessionals.map((pro) => ({
-      queryKey: ['offers', pro.id],
+      queryKey: ['offers', tenantId, pro.id],
       queryFn: () => professionalApi.offers(pro.id),
     })),
   })
 
   const windowsQueries = useQueries({
     queries: activeProfessionals.map((pro) => ({
-      queryKey: ['windows', pro.id],
+      queryKey: ['windows', tenantId, pro.id],
       queryFn: () => professionalApi.windows(pro.id),
     })),
   })

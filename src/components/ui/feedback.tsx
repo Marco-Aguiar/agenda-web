@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2 } from 'lucide-react'
+import { AlertTriangle, Loader2, ShieldOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import clsx from 'clsx'
 import { errorMessage } from '../../api/client'
@@ -22,6 +22,15 @@ export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => 
         <p>{errorMessage(error)}</p>
         {onRetry && <Button size="sm" variant="secondary" onClick={onRetry}>Tentar de novo</Button>}
       </div>
+    </div>
+  )
+}
+
+export function ForbiddenNote() {
+  return (
+    <div role="alert" className="flex items-start gap-3 rounded-xl border border-muted/20 bg-tile px-4 py-3.5 text-sm text-muted">
+      <ShieldOff className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <p>Você não tem permissão para acessar este recurso.</p>
     </div>
   )
 }

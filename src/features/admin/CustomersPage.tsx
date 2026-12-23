@@ -24,7 +24,8 @@ export const LEVELS: Record<AbsenceLevel, { label: string; tone: Tone }> = {
 }
 
 export function CustomersPage() {
-  const { isOwner } = useAuth()
+  const { me, isOwner } = useAuth()
+  const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
@@ -32,7 +33,7 @@ export function CustomersPage() {
   const [target, setTarget] = useState<{ customer: Customer; block: boolean } | null>(null)
 
   const query = useInfiniteQuery({
-    queryKey: ['customers', term],
+    queryKey: ['customers', tenantId, term],
     queryFn: ({ pageParam }) => customerApi.list(term, pageParam),
     initialPageParam: 0,
     getNextPageParam: (lastPage, _pages, lastPageParam) =>
@@ -43,9 +44,9 @@ export function CustomersPage() {
   const change = useMutation({
     mutationFn: ({ customer, block }: { customer: Customer; block: boolean }) => (block ? customerApi.block(customer.id) : customerApi.unblock(customer.id)),
     onMutate: async ({ customer, block }) => {
-      await queryClient.cancelQueries({ queryKey: ['customers', term] })
-      const previous = queryClient.getQueryData<InfiniteData<Customer[]>>(['customers', term])
-      queryClient.setQueryData<InfiniteData<Customer[]>>(['customers', term], (old) =>
+      await queryClient.cancelQueries({ queryKey: ['customers', tenantId, term] })
+      const previous = queryClient.getQueryData<InfiniteData<Customer[]>>(['customers', tenantId, term])
+      queryClient.setQueryData<InfiniteData<Customer[]>>(['customers', tenantId, term], (old) =>
         old ? { ...old, pages: old.pages.map((page) => page.map((c) => c.id === customer.id ? { ...c, blocked: block } : c)) } : old,
       )
       setTarget(null)
@@ -55,11 +56,11 @@ export function CustomersPage() {
       toast.success(block ? 'Cliente bloqueado. Ele foi avisado por WhatsApp.' : 'Cliente desbloqueado.')
     },
     onError: (e, _vars, ctx) => {
-      if (ctx?.previous) queryClient.setQueryData(['customers', term], ctx.previous)
+      if (ctx?.previous) queryClient.setQueryData(['customers', tenantId, term], ctx.previous)
       toast.error(e)
       setTarget(null)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['customers'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['customers', tenantId] }),
   })
 
   return (

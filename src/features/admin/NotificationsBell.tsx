@@ -6,15 +6,16 @@ import { useAuth } from '../../auth/AuthProvider'
 import { whenShort } from '../../lib/time'
 
 export function NotificationsBell() {
-  const { tenant } = useAuth()
+  const { me, tenant } = useAuth()
+  const tenantId = me.tenantId
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
-  const query = useQuery({ queryKey: ['notifications'], queryFn: notificationApi.list, refetchInterval: 30_000 })
+  const query = useQuery({ queryKey: ['notifications', tenantId], queryFn: notificationApi.list, refetchInterval: 30_000 })
   const read = useMutation({
     mutationFn: notificationApi.read,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications', tenantId] }),
   })
 
   useEffect(() => {

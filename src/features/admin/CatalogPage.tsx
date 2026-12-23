@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { catalogApi } from '../../api/staff'
 import type { CatalogItem } from '../../api/types'
+import { useAuth } from '../../auth/AuthProvider'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { TextField } from '../../components/ui/Field'
@@ -14,11 +15,13 @@ import { useToast } from '../../components/ui/Toast'
 type Dialog = { mode: 'service' } | { mode: 'combo' } | { mode: 'edit'; item: CatalogItem } | null
 
 export function CatalogPage() {
+  const { me } = useAuth()
+  const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
   const [dialog, setDialog] = useState<Dialog>(null)
-  const query = useQuery({ queryKey: ['catalog'], queryFn: catalogApi.list })
-  const done = (message: string) => { toast.success(message); setDialog(null); queryClient.invalidateQueries({ queryKey: ['catalog'] }) }
+  const query = useQuery({ queryKey: ['catalog', tenantId], queryFn: catalogApi.list })
+  const done = (message: string) => { toast.success(message); setDialog(null); queryClient.invalidateQueries({ queryKey: ['catalog', tenantId] }) }
 
   return (
     <>

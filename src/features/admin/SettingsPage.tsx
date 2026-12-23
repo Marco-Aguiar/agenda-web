@@ -15,7 +15,8 @@ import { type DayRange, validateRanges } from '../../lib/ranges'
 import { WeeklyRangesEditor } from './WeeklyRangesEditor'
 
 export function SettingsPage() {
-  const { tenant } = useAuth()
+  const { me, tenant } = useAuth()
+  const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
 
@@ -32,7 +33,7 @@ export function SettingsPage() {
       whatsappPhoneId: form.whatsappPhoneId.trim(),
       minCancelNoticeMin: Number(form.minCancelNoticeMin), autoCompleteHours: Number(form.autoCompleteHours),
     }),
-    onSuccess: () => { toast.success('Ajustes salvos.'); queryClient.invalidateQueries({ queryKey: ['tenant'] }) },
+    onSuccess: () => { toast.success('Ajustes salvos.'); queryClient.invalidateQueries({ queryKey: ['tenant', tenantId] }) },
     onError: toast.error,
   })
 
@@ -105,16 +106,18 @@ const REMINDER_PRESETS: { minutesBefore: number; label: string }[] = [
 ]
 
 function ReminderRules() {
+  const { me } = useAuth()
+  const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
-  const query = useQuery({ queryKey: ['reminder-rules'], queryFn: tenantApi.reminderRules })
+  const query = useQuery({ queryKey: ['reminder-rules', tenantId], queryFn: tenantApi.reminderRules })
   const [rules, setRules] = useState<ReminderRule[]>([])
 
   useEffect(() => { if (query.data) setRules(query.data) }, [query.data])
 
   const save = useMutation({
     mutationFn: () => tenantApi.saveReminderRules(rules),
-    onSuccess: (data) => { toast.success('Lembretes salvos.'); setRules(data); queryClient.invalidateQueries({ queryKey: ['reminder-rules'] }) },
+    onSuccess: (data) => { toast.success('Lembretes salvos.'); setRules(data); queryClient.invalidateQueries({ queryKey: ['reminder-rules', tenantId] }) },
     onError: toast.error,
   })
 
@@ -151,9 +154,11 @@ function ReminderRules() {
 }
 
 function BusinessHours() {
+  const { me } = useAuth()
+  const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
-  const hours = useQuery({ queryKey: ['business-hours'], queryFn: tenantApi.hours })
+  const hours = useQuery({ queryKey: ['business-hours', tenantId], queryFn: tenantApi.hours })
   const [value, setValue] = useState<DayRange[]>([])
   const [error, setError] = useState<string | null>(null)
 
@@ -163,7 +168,7 @@ function BusinessHours() {
 
   const save = useMutation({
     mutationFn: () => tenantApi.saveHours(value.map((r) => ({ weekday: r.weekday, openMin: r.startMin, closeMin: r.endMin }))),
-    onSuccess: () => { toast.success('Horário de funcionamento salvo.'); queryClient.invalidateQueries({ queryKey: ['business-hours'] }) },
+    onSuccess: () => { toast.success('Horário de funcionamento salvo.'); queryClient.invalidateQueries({ queryKey: ['business-hours', tenantId] }) },
     onError: toast.error,
   })
 

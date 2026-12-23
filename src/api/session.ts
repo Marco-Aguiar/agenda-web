@@ -1,5 +1,7 @@
 // Guarda os tokens no navegador: um do painel (equipe) e um por estabelecimento para o cliente do link público.
 
+import { webStorage } from '../lib/storage'
+
 const STAFF_KEY = 'agenda.staff.token'
 const customerKey = (slug: string) => `agenda.customer.${slug}`
 
@@ -7,13 +9,13 @@ type Listener = () => void
 const listeners = new Set<Listener>()
 
 export const staffSession = {
-  get: () => localStorage.getItem(STAFF_KEY),
+  get: () => webStorage.get(STAFF_KEY),
   set(token: string) {
-    localStorage.setItem(STAFF_KEY, token)
+    webStorage.set(STAFF_KEY, token)
     listeners.forEach((l) => l())
   },
   clear() {
-    localStorage.removeItem(STAFF_KEY)
+    webStorage.remove(STAFF_KEY)
     listeners.forEach((l) => l())
   },
   subscribe(listener: Listener) {
@@ -23,7 +25,7 @@ export const staffSession = {
 }
 
 export const customerSession = {
-  get: (slug: string) => localStorage.getItem(customerKey(slug)),
-  set: (slug: string, token: string) => localStorage.setItem(customerKey(slug), token),
-  clear: (slug: string) => localStorage.removeItem(customerKey(slug)),
+  get: (slug: string) => webStorage.get(customerKey(slug)),
+  set: (slug: string, token: string) => webStorage.set(customerKey(slug), token),
+  clear: (slug: string) => webStorage.remove(customerKey(slug)),
 }

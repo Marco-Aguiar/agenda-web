@@ -23,10 +23,11 @@ type Tab = 'profile' | 'hours' | 'days' | 'services'
 /** Configuração de um profissional. O dono abre qualquer um; o profissional abre só o próprio (Meus horários). */
 export function ProfessionalPage({ own = false }: { own?: boolean }) {
   const { me, isOwner } = useAuth()
+  const tenantId = me.tenantId
   const params = useParams()
   const id = own ? me.professionalId : params.id
   const [tab, setTab] = useState<Tab>('hours')
-  const query = useQuery({ queryKey: ['professional', id], queryFn: () => professionalApi.get(id!), enabled: !!id })
+  const query = useQuery({ queryKey: ['professional', tenantId, id], queryFn: () => professionalApi.get(id!), enabled: !!id })
 
   if (!id) return <ErrorNote error={new Error('Seu usuário ainda não está ligado a um profissional. Fale com o dono do estabelecimento.')} />
   if (query.isPending) return <Spinner />
@@ -49,10 +50,11 @@ export function ProfessionalPage({ own = false }: { own?: boolean }) {
 }
 
 function ProfileTab({ id }: { id: string }) {
-  const { isOwner } = useAuth()
+  const { me, isOwner } = useAuth()
+  const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
-  const pro = useQuery({ queryKey: ['professional', id], queryFn: () => professionalApi.get(id) })
+  const pro = useQuery({ queryKey: ['professional', tenantId, id], queryFn: () => professionalApi.get(id) })
   const [name, setName] = useState('')
   const [buffer, setBuffer] = useState('0')
   const [step, setStep] = useState('30')
@@ -67,7 +69,7 @@ function ProfileTab({ id }: { id: string }) {
     mutationFn: () => professionalApi.update(id, {
       displayName: name.trim(), bufferMin: Number(buffer), slotStepMin: Number(step), ...(isOwner ? { active } : {}),
     }),
-    onSuccess: () => { toast.success('Perfil salvo.'); queryClient.invalidateQueries({ queryKey: ['professional', id] }); queryClient.invalidateQueries({ queryKey: ['professionals'] }) },
+    onSuccess: () => { toast.success('Perfil salvo.'); queryClient.invalidateQueries({ queryKey: ['professional', tenantId, id] }); queryClient.invalidateQueries({ queryKey: ['professionals', tenantId] }) },
     onError: toast.error,
   })
 
@@ -93,9 +95,11 @@ function ProfileTab({ id }: { id: string }) {
 }
 
 function HoursTab({ id }: { id: string }) {
+  const { me } = useAuth()
+  const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
-  const windows = useQuery({ queryKey: ['windows', id], queryFn: () => professionalApi.windows(id) })
+  const windows = useQuery({ queryKey: ['windows', tenantId, id], queryFn: () => professionalApi.windows(id) })
   const [value, setValue] = useState<WorkWindow[]>([])
   const [error, setError] = useState<string | null>(null)
 
@@ -103,7 +107,7 @@ function HoursTab({ id }: { id: string }) {
 
   const save = useMutation({
     mutationFn: () => professionalApi.saveWindows(id, value),
-    onSuccess: () => { toast.success('Horários salvos.'); queryClient.invalidateQueries({ queryKey: ['windows', id] }) },
+    onSuccess: () => { toast.success('Horários salvos.'); queryClient.invalidateQueries({ queryKey: ['windows', tenantId, id] }) },
     onError: toast.error,
   })
 
@@ -120,12 +124,13 @@ function HoursTab({ id }: { id: string }) {
 }
 
 function DaysTab({ id }: { id: string }) {
-  const { tenant } = useAuth()
+  const { me, tenant } = useAuth()
+  const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
   const today = todayIn(tenant.timezone)
   const range = { from: today, to: addDays(today, 180) }
-  const list = useQuery({ queryKey: ['exceptions', id], queryFn: () => professionalApi.exceptions(id, range.from, range.to) })
+  const list = useQuery({ queryKey: ['exceptions', tenantId, id], queryFn: () => professionalApi.exceptions(id, range.from, range.to) })
 
   const [day, setDay] = useState(addDays(today, 1))
   const [kind, setKind] = useState<ExceptionKind>('OFF')
@@ -141,12 +146,12 @@ function DaysTab({ id }: { id: string }) {
       // Dia de trabalho sem horário usa a janela normal do dia da semana.
       return professionalApi.addException(id, { day, kind, startMin: s, endMin: e })
     },
-    onSuccess: () => { toast.success(kind === 'OFF' ? 'Folga registrada.' : 'Dia de trabalho registrado.'); queryClient.invalidateQueries({ queryKey: ['exceptions', id] }) },
+    onSuccess: () => { toast.success(kind === 'OFF' ? 'Folga registrada.' : 'Dia de trabalho registrado.'); queryClient.invalidateQueries({ queryKey: ['exceptions', tenantId, id] }) },
     onError: toast.error,
   })
   const remove = useMutation({
     mutationFn: (exceptionId: string) => professionalApi.deleteException(id, exceptionId),
-    onSuccess: () => { toast.success('Removido.'); queryClient.invalidateQueries({ queryKey: ['exceptions', id] }) },
+    onSuccess: () => { toast.success('Removido.'); queryClient.invalidateQueries({ queryKey: ['exceptions', tenantId, id] }) },
     onError: toast.error,
   })
 
@@ -204,10 +209,12 @@ function DaysTab({ id }: { id: string }) {
 interface Row { include: boolean; duration: string; price: string }
 
 function ServicesTab({ id }: { id: string }) {
+  const { me } = useAuth()
+  const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
-  const catalog = useQuery({ queryKey: ['catalog'], queryFn: catalogApi.list })
-  const offers = useQuery({ queryKey: ['offers', id], queryFn: () => professionalApi.offers(id) })
+  const catalog = useQuery({ queryKey: ['catalog', tenantId], queryFn: catalogApi.list })
+  const offers = useQuery({ queryKey: ['offers', tenantId, id], queryFn: () => professionalApi.offers(id) })
   const [rows, setRows] = useState<Record<string, Row>>({})
   const [error, setError] = useState<string | null>(null)
 
@@ -237,7 +244,7 @@ function ServicesTab({ id }: { id: string }) {
       }
       return professionalApi.saveOffers(id, payload)
     },
-    onSuccess: () => { toast.success('Serviços salvos.'); setError(null); queryClient.invalidateQueries({ queryKey: ['offers', id] }) },
+    onSuccess: () => { toast.success('Serviços salvos.'); setError(null); queryClient.invalidateQueries({ queryKey: ['offers', tenantId, id] }) },
     onError: (e) => setError(e instanceof Error ? e.message : 'Não foi possível salvar'),
   })
 

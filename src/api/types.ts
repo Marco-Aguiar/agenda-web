@@ -1,9 +1,24 @@
 // Tipos que espelham os DTOs do backend (agenda-api).
 
-export type Role = 'OWNER' | 'PROFESSIONAL' | 'CUSTOMER'
+export type StaffRole = 'OWNER' | 'MANAGER' | 'EMPLOYEE' | 'PROFESSIONAL'
+export type Role = StaffRole | 'CUSTOMER'
+
+/** Vínculo resumido do usuário com um tenant (usado em MeResponse.tenants quando backend suportar multi-tenant). */
+export interface TenantRef { id: string; slug: string; name: string; logoUrl: string | null; role: StaffRole }
 
 export interface AuthResponse { token: string; userId: string; tenantId: string; role: Role; name: string | null }
-export interface MeResponse { userId: string; tenantId: string; role: Role; name: string; email: string; professionalId: string | null }
+export interface MeResponse {
+  userId: string
+  tenantId: string
+  /** Tenant ativo — igual a tenantId no MVP mono-tenant. Campo futuro para multi-tenant. */
+  activeTenantId?: string
+  role: StaffRole
+  name: string
+  email: string
+  professionalId: string | null
+  /** Todos os vínculos autorizados do usuário. Disponível quando backend suportar multi-tenant. */
+  tenants?: TenantRef[]
+}
 export interface SignupRequest { businessName: string; slug?: string; ownerName: string; email: string; phone?: string; password: string }
 
 export interface Tenant {
