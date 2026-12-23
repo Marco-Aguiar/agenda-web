@@ -9,9 +9,11 @@ import {
   Users,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useEffect } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
 import { usePermission } from '../../auth/usePermission'
+import { useToast } from '../../components/ui/Toast'
 import { NotificationsBell } from './NotificationsBell'
 
 interface NavItem {
@@ -25,6 +27,16 @@ export function AdminLayout() {
   const { me, tenant, logout, switchTenant } = useAuth()
   const { can } = usePermission()
   const location = useLocation()
+  const navigate = useNavigate()
+  const toast = useToast()
+
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('google_connected') === 'true') {
+      toast.success('Google Agenda conectado com sucesso!')
+      navigate(location.pathname, { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const items: NavItem[] = can('panel:manage')
     ? [

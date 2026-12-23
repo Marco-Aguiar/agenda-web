@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { RequireAuth, RequireOwner } from './auth/AuthProvider'
 import { Spinner } from './components/ui/feedback'
 
@@ -19,11 +19,16 @@ const BookingPage = lazy(() => import('./domains/public/BookingPage').then((m) =
 const ManagePage = lazy(() => import('./domains/public/ManagePage').then((m) => ({ default: m.ManagePage })))
 const PublicShell = lazy(() => import('./domains/public/PublicShell').then((m) => ({ default: m.PublicShell })))
 
+function RootRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={`/painel${search}`} replace />
+}
+
 export default function App() {
   return (
     <Suspense fallback={<Spinner />}>
       <Routes>
-        <Route path="/" element={<Navigate to="/painel" replace />} />
+        <Route path="/" element={<RootRedirect />} />
 
         {/* Link público de cada estabelecimento */}
         <Route path="/b/:slug" element={<PublicShell />}>

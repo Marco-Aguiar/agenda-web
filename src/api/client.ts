@@ -1,4 +1,4 @@
-const BASE: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8080'
+export const BASE: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8080'
 
 /** Erro devolvido pela API (ou falha de conexão, com status 0). */
 export class ApiError extends Error {

@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { catalogApi, professionalApi } from '../../api/staff'
+import { catalogApi, integrationApi, professionalApi } from '../../api/staff'
 import type { CatalogItem, ExceptionKind, Offer, WorkWindow } from '../../api/types'
 import { useAuth } from '../../auth/AuthProvider'
 import { usePermission } from '../../auth/usePermission'
@@ -43,7 +43,7 @@ export function ProfessionalPage({ own = false }: { own?: boolean }) {
       <Tabs<Tab> active={tab} onChange={setTab} tabs={[
         { id: 'hours', label: 'Horários' }, { id: 'days', label: 'Folgas e feriados' }, { id: 'services', label: 'Serviços e preços' }, { id: 'profile', label: 'Perfil' },
       ]} />
-      {tab === 'profile' && <ProfileTab id={id} />}
+      {tab === 'profile' && <ProfileTab id={id} own={own} />}
       {tab === 'hours' && <HoursTab id={id} />}
       {tab === 'days' && <DaysTab id={id} />}
       {tab === 'services' && <ServicesTab id={id} />}
@@ -51,7 +51,7 @@ export function ProfessionalPage({ own = false }: { own?: boolean }) {
   )
 }
 
-function ProfileTab({ id }: { id: string }) {
+function ProfileTab({ id, own = false }: { id: string; own?: boolean }) {
   const { me } = useAuth()
   const { can } = usePermission()
   const tenantId = me.tenantId
@@ -78,22 +78,72 @@ function ProfileTab({ id }: { id: string }) {
 
   if (pro.isPending) return <Spinner />
   return (
-    <form onSubmit={(e: FormEvent) => { e.preventDefault(); save.mutate() }} className="flex max-w-md flex-col gap-4">
-      <TextField label="Nome que o cliente vê" value={name} onChange={(e) => setName(e.target.value)} />
-      <SelectField label="Grade de horários" value={step} onChange={(e) => setStep(e.target.value)} hint="De quanto em quanto tempo um atendimento pode começar.">
-        {[10, 15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>A cada {m} minutos</option>)}
-      </SelectField>
-      <SelectField label="Intervalo entre clientes" value={buffer} onChange={(e) => setBuffer(e.target.value)} hint="Tempo de preparo depois de cada atendimento.">
-        {[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m === 0 ? 'Sem intervalo' : `${m} minutos`}</option>)}
-      </SelectField>
-      {can('professional:deactivate') && (
-        <label className="flex items-center gap-3 text-[15px]">
-          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="size-5" />
-          Atende clientes (desmarque para tirar da agenda online)
-        </label>
+    <div className="flex flex-col gap-6">
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); save.mutate() }} className="flex max-w-md flex-col gap-4">
+        <TextField label="Nome que o cliente vê" value={name} onChange={(e) => setName(e.target.value)} />
+        <SelectField label="Grade de horários" value={step} onChange={(e) => setStep(e.target.value)} hint="De quanto em quanto tempo um atendimento pode começar.">
+          {[10, 15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>A cada {m} minutos</option>)}
+        </SelectField>
+        <SelectField label="Intervalo entre clientes" value={buffer} onChange={(e) => setBuffer(e.target.value)} hint="Tempo de preparo depois de cada atendimento.">
+          {[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m === 0 ? 'Sem intervalo' : `${m} minutos`}</option>)}
+        </SelectField>
+        {can('professional:deactivate') && (
+          <label className="flex items-center gap-3 text-[15px]">
+            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="size-5" />
+            Atende clientes (desmarque para tirar da agenda online)
+          </label>
+        )}
+        <Button type="submit" loading={save.isPending}>Salvar perfil</Button>
+      </form>
+      {own && <GoogleCalendarSection />}
+    </div>
+  )
+}
+
+function GoogleCalendarSection() {
+  const { me } = useAuth()
+  const tenantId = me.tenantId
+  const toast = useToast()
+  const queryClient = useQueryClient()
+
+  const status = useQuery({
+    queryKey: ['google-calendar-status', tenantId],
+    queryFn: () => integrationApi.googleStatus(),
+  })
+
+  const disconnect = useMutation({
+    mutationFn: () => integrationApi.googleDisconnect(),
+    onSuccess: () => {
+      toast.success('Google Agenda desconectado.')
+      queryClient.invalidateQueries({ queryKey: ['google-calendar-status', tenantId] })
+    },
+    onError: toast.error,
+  })
+
+  async function handleConnect() {
+    try {
+      const url = await integrationApi.googleConnect()
+      window.location.href = url
+    } catch (e) {
+      toast.error(e instanceof Error ? e : new Error('Erro ao conectar com o Google'))
+    }
+  }
+
+  return (
+    <div className="max-w-md rounded-xl border border-line bg-surface p-4">
+      <h3 className="font-bold">Google Agenda</h3>
+      <p className="mt-1 text-sm text-muted">Sincronize seus agendamentos com o Google Agenda para evitar conflitos.</p>
+      {status.isPending ? (
+        <Spinner />
+      ) : status.data?.connected ? (
+        <div className="mt-3 flex items-center gap-3">
+          <span className="text-sm font-medium text-tonic">Conectado</span>
+          <Button size="sm" variant="secondary" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>Desconectar</Button>
+        </div>
+      ) : (
+        <Button size="sm" className="mt-3" onClick={handleConnect}>Conectar Google Agenda</Button>
       )}
-      <Button type="submit" loading={save.isPending}>Salvar perfil</Button>
-    </form>
+    </div>
   )
 }
 
