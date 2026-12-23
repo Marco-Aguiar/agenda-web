@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { customerApi } from '../../api/staff'
 import type { AbsenceLevel, Customer } from '../../api/types'
 import { useAuth } from '../../auth/AuthProvider'
+import { usePermission } from '../../auth/usePermission'
 import { Badge } from '../../components/ui/Badge'
 import type { Tone } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -24,7 +25,8 @@ export const LEVELS: Record<AbsenceLevel, { label: string; tone: Tone }> = {
 }
 
 export function CustomersPage() {
-  const { me, canManage } = useAuth()
+  const { me } = useAuth()
+  const { can } = usePermission()
   const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -65,7 +67,7 @@ export function CustomersPage() {
 
   return (
     <>
-      <PageHeader title="Clientes" subtitle={canManage ? 'Todos os clientes do estabelecimento.' : 'Clientes que já foram atendidos por você.'} />
+      <PageHeader title="Clientes" subtitle={can('panel:manage') ? 'Todos os clientes do estabelecimento.' : 'Clientes que já foram atendidos por você.'} />
       <div className="relative mb-4">
         <Search className="pointer-events-none absolute left-3 top-[2.35rem] size-4 text-muted" aria-hidden />
         <TextField label="Buscar por nome ou celular" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" type="search" />

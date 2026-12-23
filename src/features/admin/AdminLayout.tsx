@@ -11,6 +11,7 @@ import {
 import type { ComponentType } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
+import { usePermission } from '../../auth/usePermission'
 import { NotificationsBell } from './NotificationsBell'
 
 interface NavItem {
@@ -21,10 +22,11 @@ interface NavItem {
 }
 
 export function AdminLayout() {
-  const { me, tenant, canManage, logout, switchTenant } = useAuth()
+  const { me, tenant, logout, switchTenant } = useAuth()
+  const { can } = usePermission()
   const location = useLocation()
 
-  const items: NavItem[] = canManage
+  const items: NavItem[] = can('panel:manage')
     ? [
         {
           to: '/painel',

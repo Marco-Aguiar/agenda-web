@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router-dom'
 import { catalogApi, professionalApi } from '../../api/staff'
 import type { CatalogItem, ExceptionKind, Offer, WorkWindow } from '../../api/types'
 import { useAuth } from '../../auth/AuthProvider'
+import { usePermission } from '../../auth/usePermission'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { SelectField, TextField } from '../../components/ui/Field'
@@ -22,7 +23,8 @@ type Tab = 'profile' | 'hours' | 'days' | 'services'
 
 /** Configuração de um profissional. O dono abre qualquer um; o profissional abre só o próprio (Meus horários). */
 export function ProfessionalPage({ own = false }: { own?: boolean }) {
-  const { me, canManage } = useAuth()
+  const { me } = useAuth()
+  const { can } = usePermission()
   const tenantId = me.tenantId
   const params = useParams()
   const id = own ? me.professionalId : params.id
@@ -36,7 +38,7 @@ export function ProfessionalPage({ own = false }: { own?: boolean }) {
   const pro = query.data
   return (
     <>
-      {canManage && !own && <Link to="/painel/equipe" className="mb-2 inline-block text-sm font-medium text-muted hover:text-ink">Voltar para a equipe</Link>}
+      {can('panel:manage') && !own && <Link to="/painel/equipe" className="mb-2 inline-block text-sm font-medium text-muted hover:text-ink">Voltar para a equipe</Link>}
       <PageHeader title={own ? 'Meus horários' : pro.displayName} subtitle={own ? 'Defina quando você trabalha e o que você faz.' : pro.email ?? undefined} />
       <Tabs<Tab> active={tab} onChange={setTab} tabs={[
         { id: 'hours', label: 'Horários' }, { id: 'days', label: 'Folgas e feriados' }, { id: 'services', label: 'Serviços e preços' }, { id: 'profile', label: 'Perfil' },
@@ -50,7 +52,8 @@ export function ProfessionalPage({ own = false }: { own?: boolean }) {
 }
 
 function ProfileTab({ id }: { id: string }) {
-  const { me, isOwner } = useAuth()
+  const { me } = useAuth()
+  const { can } = usePermission()
   const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -67,7 +70,7 @@ function ProfileTab({ id }: { id: string }) {
 
   const save = useMutation({
     mutationFn: () => professionalApi.update(id, {
-      displayName: name.trim(), bufferMin: Number(buffer), slotStepMin: Number(step), ...(isOwner ? { active } : {}),
+      displayName: name.trim(), bufferMin: Number(buffer), slotStepMin: Number(step), ...(can('professional:deactivate') ? { active } : {}),
     }),
     onSuccess: () => { toast.success('Perfil salvo.'); queryClient.invalidateQueries({ queryKey: ['professional', tenantId, id] }); queryClient.invalidateQueries({ queryKey: ['professionals', tenantId] }) },
     onError: toast.error,
@@ -83,7 +86,7 @@ function ProfileTab({ id }: { id: string }) {
       <SelectField label="Intervalo entre clientes" value={buffer} onChange={(e) => setBuffer(e.target.value)} hint="Tempo de preparo depois de cada atendimento.">
         {[0, 5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>{m === 0 ? 'Sem intervalo' : `${m} minutos`}</option>)}
       </SelectField>
-      {isOwner && (
+      {can('professional:deactivate') && (
         <label className="flex items-center gap-3 text-[15px]">
           <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="size-5" />
           Atende clientes (desmarque para tirar da agenda online)

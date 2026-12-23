@@ -10,8 +10,6 @@ import { ErrorNote, Spinner } from '../components/ui/feedback'
 interface AuthValue {
   me: MeResponse
   tenant: Tenant
-  isOwner: boolean
-  canManage: boolean // OWNER ou MANAGER
   logout: () => void
   switchTenant: (tenantId: string) => Promise<void>
 }
@@ -47,7 +45,7 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   }, [queryClient])
 
   const value = useMemo<AuthValue | null>(
-    () => (me.data && tenant.data ? { me: me.data, tenant: tenant.data, isOwner: me.data.role === 'OWNER', canManage: me.data.role === 'OWNER' || me.data.role === 'MANAGER', logout, switchTenant } : null),
+    () => (me.data && tenant.data ? { me: me.data, tenant: tenant.data, logout, switchTenant } : null),
     [me.data, tenant.data, logout, switchTenant],
   )
 
@@ -65,7 +63,7 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
 
 /** Dono e gerente acessam. Profissional volta para a agenda. */
 export function RequireOwner({ children }: { children?: ReactNode }) {
-  const { canManage } = useAuth()
-  if (!canManage) return <Navigate to="/painel" replace />
+  const { me } = useAuth()
+  if (me.role !== 'OWNER' && me.role !== 'MANAGER') return <Navigate to="/painel" replace />
   return <>{children ?? <Outlet />}</>
 }
