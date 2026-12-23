@@ -3,21 +3,21 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { RequireAuth, RequireOwner } from './auth/AuthProvider'
 import { Spinner } from './components/ui/feedback'
 
-const AdminLayout = lazy(() => import('./features/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })))
-const AgendaPage = lazy(() => import('./features/admin/AgendaPage').then((m) => ({ default: m.AgendaPage })))
-const LoginPage = lazy(() => import('./features/admin/AuthPages').then((m) => ({ default: m.LoginPage })))
-const SignupPage = lazy(() => import('./features/admin/AuthPages').then((m) => ({ default: m.SignupPage })))
-const ForgotPasswordPage = lazy(() => import('./features/admin/AuthPages').then((m) => ({ default: m.ForgotPasswordPage })))
-const ResetPasswordPage = lazy(() => import('./features/admin/AuthPages').then((m) => ({ default: m.ResetPasswordPage })))
-const CatalogPage = lazy(() => import('./features/admin/CatalogPage').then((m) => ({ default: m.CatalogPage })))
-const CustomersPage = lazy(() => import('./features/admin/CustomersPage').then((m) => ({ default: m.CustomersPage })))
-const OnboardingPage = lazy(() => import('./features/admin/OnboardingPage').then((m) => ({ default: m.OnboardingPage })))
-const ProfessionalPage = lazy(() => import('./features/admin/ProfessionalPage').then((m) => ({ default: m.ProfessionalPage })))
-const SettingsPage = lazy(() => import('./features/admin/SettingsPage').then((m) => ({ default: m.SettingsPage })))
-const TeamPage = lazy(() => import('./features/admin/TeamPage').then((m) => ({ default: m.TeamPage })))
-const BookingPage = lazy(() => import('./features/public/BookingPage').then((m) => ({ default: m.BookingPage })))
-const ManagePage = lazy(() => import('./features/public/ManagePage').then((m) => ({ default: m.ManagePage })))
-const PublicShell = lazy(() => import('./features/public/PublicShell').then((m) => ({ default: m.PublicShell })))
+const AdminLayout = lazy(() => import('./domains/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })))
+const AgendaPage = lazy(() => import('./domains/admin/AgendaPage').then((m) => ({ default: m.AgendaPage })))
+const LoginPage = lazy(() => import('./domains/admin/AuthPages').then((m) => ({ default: m.LoginPage })))
+const SignupPage = lazy(() => import('./domains/admin/AuthPages').then((m) => ({ default: m.SignupPage })))
+const ForgotPasswordPage = lazy(() => import('./domains/admin/AuthPages').then((m) => ({ default: m.ForgotPasswordPage })))
+const ResetPasswordPage = lazy(() => import('./domains/admin/AuthPages').then((m) => ({ default: m.ResetPasswordPage })))
+const CatalogPage = lazy(() => import('./domains/admin/CatalogPage').then((m) => ({ default: m.CatalogPage })))
+const CustomersPage = lazy(() => import('./domains/admin/CustomersPage').then((m) => ({ default: m.CustomersPage })))
+const OnboardingPage = lazy(() => import('./domains/admin/OnboardingPage').then((m) => ({ default: m.OnboardingPage })))
+const ProfessionalPage = lazy(() => import('./domains/admin/ProfessionalPage').then((m) => ({ default: m.ProfessionalPage })))
+const SettingsPage = lazy(() => import('./domains/admin/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const TeamPage = lazy(() => import('./domains/admin/TeamPage').then((m) => ({ default: m.TeamPage })))
+const BookingPage = lazy(() => import('./domains/public/BookingPage').then((m) => ({ default: m.BookingPage })))
+const ManagePage = lazy(() => import('./domains/public/ManagePage').then((m) => ({ default: m.ManagePage })))
+const PublicShell = lazy(() => import('./domains/public/PublicShell').then((m) => ({ default: m.PublicShell })))
 
 export default function App() {
   return (
