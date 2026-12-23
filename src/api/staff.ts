@@ -11,7 +11,7 @@ async function staff<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' 
   try {
     return await request<T>(path, { method, body, token: staffSession.get() })
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) staffSession.clear()
+    if (e instanceof ApiError && e.status === 401 && !new URLSearchParams(window.location.search).has('google_connected')) staffSession.clear()
     throw e
   }
 }
