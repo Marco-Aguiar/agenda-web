@@ -27,9 +27,49 @@ export function BookingPage() {
   const [hold, setHold] = useState<HoldResponse | null>(null)
   const [confirmed, setConfirmed] = useState<PublicAppointment | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [autoHolding, setAutoHolding] = useState(false)
 
   function reset() {
-    setStep('service'); setItem(null); setProfessional(null); setSlot(null); setHold(null); setConfirmed(null); setNotice(null)
+    setStep('service'); setItem(null); setProfessional(null); setSlot(null); setHold(null); setConfirmed(null); setNotice(null); setAutoHolding(false)
+  }
+
+  async function handleSlotPick(s: SlotView) {
+    setSlot(s)
+    setNotice(null)
+    const token = customerSession.get(slug)
+    if (token && item) {
+      setAutoHolding(true)
+      setStep('details')
+      try {
+        const h = await publicApi.hold(slug, { itemId: item.id, professionalId: s.professionalId, at: s.localStart }, token)
+        if (h.confirmed && h.customerToken) {
+          customerSession.set(slug, h.customerToken)
+          const prof = info.professionals.find((p) => p.id === s.professionalId)
+          const offer = prof?.offers.find((o) => o.itemId === item.id)
+          setConfirmed({
+            id: h.appointmentId, status: 'CONFIRMED', startAt: h.startAt, endAt: h.startAt,
+            professionalId: h.professionalId, professionalName: s.professionalName,
+            serviceId: item.id, serviceName: item.name, priceCents: offer?.priceCents ?? item.minPriceCents,
+          })
+          setStep('done')
+        } else {
+          customerSession.clear(slug)
+          setStep('details')
+        }
+      } catch (error) {
+        if (error instanceof ApiError && (error as ApiError).status === 409) {
+          setNotice('Horário não está mais disponível. Escolha outro.')
+          setStep('time')
+        } else {
+          customerSession.clear(slug)
+          setStep('details')
+        }
+      } finally {
+        setAutoHolding(false)
+      }
+      return
+    }
+    setStep('details')
   }
 
   const professionalId = professional && professional !== ANY ? professional.id : null
@@ -106,17 +146,19 @@ export function BookingPage() {
       {step === 'time' && item && (
         <section>
           <h1 className="mb-3 text-2xl font-extrabold">Quando?</h1>
-          <SlotPicker itemId={item.id} professionalId={professionalId} onPick={(s) => { setSlot(s); setNotice(null); setStep('details') }} />
+          <SlotPicker itemId={item.id} professionalId={professionalId} onPick={handleSlotPick} />
         </section>
       )}
 
       {step === 'details' && item && slot && (
-        <DetailsStep
-          item={item}
-          slot={slot}
-          onHeld={(h) => { setHold(h); setNotice(null); setStep('code') }}
-          onSlotTaken={(message) => { setSlot(null); setNotice(message); setStep('time') }}
-        />
+        autoHolding
+          ? <p className="py-12 text-center text-muted">Confirmando agendamento…</p>
+          : <DetailsStep
+              item={item}
+              slot={slot}
+              onHeld={(h) => { setHold(h); setNotice(null); setStep('code') }}
+              onSlotTaken={(message) => { setSlot(null); setNotice(message); setStep('time') }}
+            />
       )}
 
       {step === 'code' && hold && slot && (
@@ -234,7 +276,7 @@ function CodeStep({ hold, onConfirmed, onExpired }: {
   onExpired: () => void
 }) {
   const { slug } = usePublic()
-  const [remaining, setRemaining] = useState(() => secondsUntil(hold.holdExpiresAt))
+  const [remaining, setRemaining] = useState(() => secondsUntil(hold.holdExpiresAt!))
   const [code, setCode] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
@@ -243,7 +285,7 @@ function CodeStep({ hold, onConfirmed, onExpired }: {
   const [resentOk, setResentOk] = useState(false)
 
   useEffect(() => {
-    const timer = setInterval(() => setRemaining(secondsUntil(hold.holdExpiresAt)), 1000)
+    const timer = setInterval(() => setRemaining(secondsUntil(hold.holdExpiresAt!)), 1000)
     return () => clearInterval(timer)
   }, [hold.holdExpiresAt])
 

@@ -78,8 +78,8 @@ export type ReminderChannel = 'WHATSAPP' | 'EMAIL'
 export interface ReminderRule { minutesBefore: number; channel: ReminderChannel }
 export interface SlotView { professionalId: string; professionalName: string; startAt: string; localStart: string }
 export interface AvailabilityResponse { available: boolean; exact: SlotView | null; suggestions: SlotView[] }
-export interface HoldRequest { itemId: string; professionalId?: string | null; at: string; name: string; email: string; phone: string }
-export interface HoldResponse { appointmentId: string; professionalId: string; startAt: string; holdExpiresAt: string }
+export interface HoldRequest { itemId: string; professionalId?: string | null; at: string; name?: string; email?: string; phone?: string }
+export interface HoldResponse { appointmentId: string; professionalId: string; startAt: string; holdExpiresAt: string | null; confirmed: boolean; customerToken: string | null }
 export interface PublicAppointment {
   id: string; status: AppointmentStatus; startAt: string; endAt: string
   professionalId: string; professionalName: string; serviceId: string; serviceName: string; priceCents: number

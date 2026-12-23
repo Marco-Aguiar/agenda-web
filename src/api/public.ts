@@ -13,7 +13,7 @@ export const publicApi = {
       `${base(slug)}/availability?itemId=${itemId}${professionalId ? `&professionalId=${professionalId}` : ''}&at=${encodeURIComponent(at)}`,
     ),
 
-  hold: (slug: string, body: HoldRequest) => request<HoldResponse>(`${base(slug)}/appointments`, { method: 'POST', body }),
+  hold: (slug: string, body: HoldRequest, token?: string) => request<HoldResponse>(`${base(slug)}/appointments`, { method: 'POST', body, token }),
 
   confirm: (slug: string, appointmentId: string, code: string) =>
     request<ConfirmResponse>(`${base(slug)}/appointments/${appointmentId}/confirm`, { method: 'POST', body: { code } }),
