@@ -1,4 +1,4 @@
-import { ApiError, BASE, request } from './client'
+import { ApiError, request } from './client'
 import { staffSession } from './session'
 import type {
   Appointment, AppNotification, AuthResponse, BusinessHour, CatalogItem, CreateProfessionalRequest, Customer,
@@ -89,17 +89,8 @@ export const integrationApi = {
   googleStatus: () => staff<{ connected: boolean }>('/api/integrations/google/status'),
 
   googleConnect: async (): Promise<string> => {
-    // Backend returns 302 to Google OAuth; requires Access-Control-Expose-Headers: Location
-    // Falls back to JSON {url: "..."} if Location header is unavailable (cross-origin dev)
-    const response = await fetch(`${BASE}/api/integrations/google/connect`, {
-      headers: { Authorization: `Bearer ${staffSession.get() ?? ''}` },
-      redirect: 'manual',
-    })
-    const location = response.headers.get('Location')
-    if (location) return location
-    const body = await response.json().catch(() => ({})) as { url?: string }
-    if (body.url) return body.url
-    throw new Error('URL de autorização do Google não disponível')
+    const { url } = await staff<{ url: string }>('/api/integrations/google/connect')
+    return url
   },
 
   googleDisconnect: () => staff<void>('/api/integrations/google/disconnect', 'DELETE'),
