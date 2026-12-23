@@ -22,7 +22,7 @@ type Tab = 'profile' | 'hours' | 'days' | 'services'
 
 /** Configuração de um profissional. O dono abre qualquer um; o profissional abre só o próprio (Meus horários). */
 export function ProfessionalPage({ own = false }: { own?: boolean }) {
-  const { me, isOwner } = useAuth()
+  const { me, canManage } = useAuth()
   const tenantId = me.tenantId
   const params = useParams()
   const id = own ? me.professionalId : params.id
@@ -36,7 +36,7 @@ export function ProfessionalPage({ own = false }: { own?: boolean }) {
   const pro = query.data
   return (
     <>
-      {isOwner && !own && <Link to="/painel/equipe" className="mb-2 inline-block text-sm font-medium text-muted hover:text-ink">Voltar para a equipe</Link>}
+      {canManage && !own && <Link to="/painel/equipe" className="mb-2 inline-block text-sm font-medium text-muted hover:text-ink">Voltar para a equipe</Link>}
       <PageHeader title={own ? 'Meus horários' : pro.displayName} subtitle={own ? 'Defina quando você trabalha e o que você faz.' : pro.email ?? undefined} />
       <Tabs<Tab> active={tab} onChange={setTab} tabs={[
         { id: 'hours', label: 'Horários' }, { id: 'days', label: 'Folgas e feriados' }, { id: 'services', label: 'Serviços e preços' }, { id: 'profile', label: 'Perfil' },

@@ -26,7 +26,7 @@ const STATUS: Record<AppointmentStatus, { label: string; tone: Tone }> = {
 type Action = { kind: 'complete' | 'noShow' | 'cancel'; appointment: Appointment }
 
 export function AgendaPage() {
-  const { me, tenant, isOwner } = useAuth()
+  const { me, tenant, canManage } = useAuth()
   const tenantId = me.tenantId
   const tz = tenant.timezone
   const toast = useToast()
@@ -36,7 +36,7 @@ export function AgendaPage() {
   const [professionalId, setProfessionalId] = useState('')
   const [pending, setPending] = useState<Action | null>(null)
 
-  const professionals = useQuery({ queryKey: ['professionals', tenantId], queryFn: professionalApi.list, enabled: isOwner })
+  const professionals = useQuery({ queryKey: ['professionals', tenantId], queryFn: professionalApi.list, enabled: canManage })
   const agenda = useQuery({
     queryKey: ['agenda', tenantId, date, professionalId],
     queryFn: () => appointmentApi.agenda(date, date, professionalId || undefined),
@@ -82,7 +82,7 @@ export function AgendaPage() {
         <Button variant="secondary" size="sm" aria-label="Próximo dia" onClick={() => setDate(addDays(date, 1))} icon={<ChevronRight className="size-4" aria-hidden />} />
         <label className="sr-only" htmlFor="agenda-date">Escolher data</label>
         <input id="agenda-date" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-9 rounded-lg border border-line bg-surface px-2 text-sm" />
-        {isOwner && (professionals.data?.length ?? 0) > 1 && (
+        {canManage && (professionals.data?.length ?? 0) > 1 && (
           <div className="ml-auto min-w-44">
             <SelectField label="Profissional" value={professionalId} onChange={(e) => setProfessionalId(e.target.value)}>
               <option value="">Todos</option>
@@ -125,7 +125,7 @@ export function AgendaPage() {
                         <Badge tone={s.tone}>{s.label}</Badge>
                         {a.countsAsAbsence && a.status !== 'NO_SHOW' && <Badge tone="warn">Conta como falta</Badge>}
                       </div>
-                      <p className="text-[15px]">{a.serviceName}{isOwner && <span className="text-muted"> com {a.professionalName}</span>}</p>
+                      <p className="text-[15px]">{a.serviceName}{canManage && <span className="text-muted"> com {a.professionalName}</span>}</p>
                       <p className="text-sm text-muted">{money(a.priceCents)}, pago no local</p>
                       <a href={whatsappLink(a.customerPhone)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-tonic underline">
                         <MessageCircle className="size-4" aria-hidden /> {formatPhone(a.customerPhone)}

@@ -24,7 +24,7 @@ export const LEVELS: Record<AbsenceLevel, { label: string; tone: Tone }> = {
 }
 
 export function CustomersPage() {
-  const { me, isOwner } = useAuth()
+  const { me, canManage } = useAuth()
   const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -65,7 +65,7 @@ export function CustomersPage() {
 
   return (
     <>
-      <PageHeader title="Clientes" subtitle={isOwner ? 'Todos os clientes do estabelecimento.' : 'Clientes que já foram atendidos por você.'} />
+      <PageHeader title="Clientes" subtitle={canManage ? 'Todos os clientes do estabelecimento.' : 'Clientes que já foram atendidos por você.'} />
       <div className="relative mb-4">
         <Search className="pointer-events-none absolute left-3 top-[2.35rem] size-4 text-muted" aria-hidden />
         <TextField label="Buscar por nome ou celular" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" type="search" />

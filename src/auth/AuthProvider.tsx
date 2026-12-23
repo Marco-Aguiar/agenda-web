@@ -11,6 +11,7 @@ interface AuthValue {
   me: MeResponse
   tenant: Tenant
   isOwner: boolean
+  canManage: boolean // OWNER ou MANAGER
   logout: () => void
 }
 
@@ -39,7 +40,7 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   }, [queryClient])
 
   const value = useMemo<AuthValue | null>(
-    () => (me.data && tenant.data ? { me: me.data, tenant: tenant.data, isOwner: me.data.role === 'OWNER', logout } : null),
+    () => (me.data && tenant.data ? { me: me.data, tenant: tenant.data, isOwner: me.data.role === 'OWNER', canManage: me.data.role === 'OWNER' || me.data.role === 'MANAGER', logout } : null),
     [me.data, tenant.data, logout],
   )
 
@@ -55,9 +56,9 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   return <Ctx.Provider value={value}>{children ?? <Outlet />}</Ctx.Provider>
 }
 
-/** Só o dono acessa. O profissional volta para a agenda. */
+/** Dono e gerente acessam. Profissional volta para a agenda. */
 export function RequireOwner({ children }: { children?: ReactNode }) {
-  const { isOwner } = useAuth()
-  if (!isOwner) return <Navigate to="/painel" replace />
+  const { canManage } = useAuth()
+  if (!canManage) return <Navigate to="/painel" replace />
   return <>{children ?? <Outlet />}</>
 }

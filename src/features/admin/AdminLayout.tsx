@@ -21,10 +21,10 @@ interface NavItem {
 }
 
 export function AdminLayout() {
-  const { me, tenant, isOwner, logout } = useAuth()
+  const { me, tenant, canManage, logout } = useAuth()
   const location = useLocation()
 
-  const items: NavItem[] = isOwner
+  const items: NavItem[] = canManage
     ? [
         {
           to: '/painel',
