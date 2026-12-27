@@ -104,3 +104,17 @@ export function timeOptions(openMin: number, closeMin: number, step = 30): strin
   for (let m = openMin; m + step <= closeMin; m += step) out.push(minutesToClock(m))
   return out
 }
+
+/** Converte data+hora local do estabelecimento para instante ISO (UTC) que a API espera em startAt. */
+export function zonedLocalToInstant(date: string, clock: string, timeZone: string): string {
+  const [y, mo, d] = date.split('-').map(Number)
+  const [h, mi] = clock.split(':').map(Number)
+  const guess = Date.UTC(y, mo - 1, d, h, mi)
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  }).formatToParts(new Date(guess))
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0)
+  const shownAsUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'), get('second'))
+  return new Date(guess + (guess - shownAsUtc)).toISOString()
+}

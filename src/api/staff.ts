@@ -1,13 +1,15 @@
 import { ApiError, request } from './client'
 import { staffSession } from './session'
 import type {
-  Appointment, AppNotification, AuthResponse, BusinessHour, CatalogItem, CreateProfessionalRequest, Customer,
-  ExceptionRequest, MeResponse, Offer, Professional, ReminderRule, ScheduleException, SignupRequest, Tenant,
+  Appointment, AppNotification, AuthResponse, BusinessHour, CatalogItem, CreateManagerRequest,
+  CreateManualAppointmentRequest, CreateOwnProfessionalRequest, CreateProfessionalRequest, Customer,
+  ExceptionRequest, Manager, MeResponse, Offer, Professional, ReminderRule,
+  RescheduleManualAppointmentRequest, ScheduleException, SignupRequest, Tenant,
   UpdateProfessionalRequest, UpdateTenantRequest, WorkWindow,
 } from './types'
 
 /** Chamada autenticada do painel. 401 encerra a sessão; 403 relançado para tratamento local. */
-async function staff<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
+async function staff<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
   try {
     return await request<T>(path, { method, body, token: staffSession.get() })
   } catch (e) {
@@ -32,6 +34,10 @@ export const authApi = {
     request<void>('/api/auth/reset-password', { method: 'POST', body: { token, newPassword } }),
   switchTenant: (tenantId: string) =>
     staff<{ token: string }>('/api/auth/switch-tenant', 'POST', { tenantId }),
+  managers: () => staff<Manager[]>('/api/auth/managers'),
+  createManager: (body: CreateManagerRequest) => staff<Manager>('/api/auth/managers', 'POST', body),
+  setManagerActive: (id: string, active: boolean) =>
+    staff<Manager>(`/api/auth/managers/${id}/active`, 'PATCH', { active }),
 }
 
 export const tenantApi = {
@@ -55,6 +61,7 @@ export const professionalApi = {
   list: () => staff<Professional[]>('/api/professionals'),
   get: (id: string) => staff<Professional>(`/api/professionals/${id}`),
   create: (body: CreateProfessionalRequest) => staff<Professional>('/api/professionals', 'POST', body),
+  createOwn: (body: CreateOwnProfessionalRequest = {}) => staff<Professional>('/api/professionals/me', 'POST', body),
   update: (id: string, body: UpdateProfessionalRequest) => staff<Professional>(`/api/professionals/${id}`, 'PUT', body),
   windows: (id: string) => staff<WorkWindow[]>(`/api/professionals/${id}/work-windows`),
   saveWindows: (id: string, windows: WorkWindow[]) => staff<WorkWindow[]>(`/api/professionals/${id}/work-windows`, 'PUT', windows),
@@ -72,6 +79,10 @@ export const appointmentApi = {
   complete: (id: string) => staff<Appointment>(`/api/appointments/${id}/complete`, 'POST'),
   noShow: (id: string) => staff<Appointment>(`/api/appointments/${id}/no-show`, 'POST'),
   cancel: (id: string) => staff<Appointment>(`/api/appointments/${id}/cancel`, 'POST'),
+  createManual: (body: CreateManualAppointmentRequest) =>
+    staff<Appointment>('/api/appointments/manual', 'POST', body),
+  rescheduleManual: (id: string, body: RescheduleManualAppointmentRequest) =>
+    staff<Appointment>(`/api/appointments/${id}/reschedule`, 'POST', body),
 }
 
 export const customerApi = {

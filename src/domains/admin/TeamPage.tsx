@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
-import { professionalApi } from '../../api/staff'
+import { authApi, professionalApi } from '../../api/staff'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { TextField } from '../../components/ui/Field'
@@ -17,11 +17,15 @@ export function TeamPage() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [managerOpen, setManagerOpen] = useState(false)
+  const [managerForm, setManagerForm] = useState({ name: '', email: '', phone: '', password: '' })
+  const [managerErrors, setManagerErrors] = useState<Record<string, string>>({})
   const [form, setForm] = useState({ displayName: '', email: '', phone: '', password: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const { me } = useAuth()
   const tenantId = me.tenantId
   const query = useQuery({ queryKey: ['professionals', tenantId], queryFn: professionalApi.list })
+  const managers = useQuery({ queryKey: ['managers', tenantId], queryFn: authApi.managers, enabled: me.role === 'OWNER' })
 
   const create = useMutation({
     mutationFn: () => professionalApi.create({ displayName: form.displayName.trim(), email: form.email.trim(), phone: form.phone || undefined, password: form.password }),
@@ -33,6 +37,46 @@ export function TeamPage() {
     },
     onError: toast.error,
   })
+
+  const createOwn = useMutation({
+    mutationFn: () => professionalApi.createOwn({ displayName: me.name }),
+    onSuccess: () => {
+      toast.success('Perfil profissional criado com o seu login. Agora defina seus horários e serviços.')
+      queryClient.invalidateQueries({ queryKey: ['professionals', tenantId] })
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+    },
+    onError: toast.error,
+  })
+
+  const createManager = useMutation({
+    mutationFn: () => authApi.createManager({ name: managerForm.name.trim(), email: managerForm.email.trim(), phone: managerForm.phone || undefined, password: managerForm.password }),
+    onSuccess: () => {
+      toast.success('Gerente cadastrado.')
+      setManagerOpen(false)
+      setManagerForm({ name: '', email: '', phone: '', password: '' })
+      queryClient.invalidateQueries({ queryKey: ['managers', tenantId] })
+    },
+    onError: toast.error,
+  })
+
+  const toggleManager = useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) => authApi.setManagerActive(id, active),
+    onSuccess: (_data, variables) => {
+      toast.success(variables.active ? 'Gerente reativado.' : 'Gerente desativado. O acesso dele foi revogado.')
+      queryClient.invalidateQueries({ queryKey: ['managers', tenantId] })
+    },
+    onError: toast.error,
+  })
+
+  function submitManager(e: FormEvent) {
+    e.preventDefault()
+    const next: Record<string, string> = {}
+    if (managerForm.name.trim().length < 2) next.name = 'Informe o nome'
+    if (!isEmail(managerForm.email)) next.email = 'Informe um e-mail válido'
+    if (managerForm.password.length < 8) next.password = 'A senha precisa ter pelo menos 8 caracteres'
+    setManagerErrors(next)
+    if (Object.keys(next).length === 0) createManager.mutate()
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -48,14 +92,22 @@ export function TeamPage() {
 
   return (
     <>
-      <PageHeader title="Equipe" subtitle="Cada profissional tem o próprio login e define os próprios horários."
+      <PageHeader title="Equipe" subtitle="Profissionais atendem e definem os próprios horários. Gerentes ajudam a administrar o painel."
         actions={<Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setOpen(true)}>Novo profissional</Button>} />
+
+      {me.role === 'OWNER' && !me.professionalId && (
+        <section className="mb-4 rounded-2xl border border-line bg-surface p-4">
+          <p className="font-bold">Você também atende?</p>
+          <p className="mt-1 text-sm text-muted">Crie seu perfil profissional usando o mesmo login de dono, sem outro e-mail ou senha.</p>
+          <Button className="mt-3" loading={createOwn.isPending} onClick={() => createOwn.mutate()}>Eu também atendo</Button>
+        </section>
+      )}
 
       {query.isPending && <TeamSkeleton />}
       {query.isError && <ErrorNote error={query.error} onRetry={() => query.refetch()} />}
       {query.data && (query.data.length === 0 ? (
         <EmptyState title="Nenhum profissional ainda" action={<Button onClick={() => setOpen(true)}>Cadastrar o primeiro</Button>}>
-          Cadastre quem atende os clientes. Se você mesmo atende, cadastre-se aqui também, com outro e-mail.
+          Cadastre quem atende os clientes. Se você mesmo atende, use o botão “Eu também atendo” com o seu login de dono.
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -65,6 +117,7 @@ export function TeamPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <p className="font-bold">{p.displayName}</p>
+                    {p.userId === me.userId && <Badge tone="info">Você</Badge>}
                     {!p.active && <Badge tone="neutral">Inativo</Badge>}
                   </div>
                   <p className="text-sm text-muted">{p.email}</p>
@@ -76,6 +129,55 @@ export function TeamPage() {
           ))}
         </ul>
       ))}
+
+      {me.role === 'OWNER' && (
+        <section className="mt-8">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold">Gerentes</h2>
+              <p className="text-sm text-muted">Ajudam a administrar agenda, equipe e clientes, sem acesso de dono.</p>
+            </div>
+            <Button variant="secondary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setManagerOpen(true)}>Novo gerente</Button>
+          </div>
+          {managers.isPending && <TeamSkeleton />}
+          {managers.isError && <ErrorNote error={managers.error} onRetry={() => managers.refetch()} />}
+          {managers.data && (managers.data.length === 0 ? (
+            <EmptyState title="Nenhum gerente ainda">Cadastre uma pessoa de confiança para ajudar na recepção e na agenda.</EmptyState>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {managers.data.map((manager) => (
+                <li key={manager.userId} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-bold">{manager.name}</p>
+                      {!manager.active && <Badge tone="neutral">Inativo</Badge>}
+                    </div>
+                    <p className="text-sm text-muted">{manager.email}</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={manager.active ? 'ghost' : 'secondary'}
+                    loading={toggleManager.isPending}
+                    onClick={() => toggleManager.mutate({ id: manager.userId, active: !manager.active })}
+                  >
+                    {manager.active ? 'Desativar' : 'Reativar'}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </section>
+      )}
+
+      <Modal open={managerOpen} title="Novo gerente" onClose={() => setManagerOpen(false)}
+        footer={<><Button variant="secondary" onClick={() => setManagerOpen(false)}>Cancelar</Button><Button type="submit" form="new-manager" loading={createManager.isPending}>Cadastrar</Button></>}>
+        <form id="new-manager" onSubmit={submitManager} className="flex flex-col gap-4" noValidate>
+          <TextField label="Nome" value={managerForm.name} onChange={(e) => setManagerForm((f) => ({ ...f, name: e.target.value }))} error={managerErrors.name} />
+          <TextField label="E-mail de acesso" type="email" value={managerForm.email} onChange={(e) => setManagerForm((f) => ({ ...f, email: e.target.value }))} error={managerErrors.email} inputMode="email" />
+          <TextField label="Celular (opcional)" value={managerForm.phone} onChange={(e) => setManagerForm((f) => ({ ...f, phone: maskPhone(e.target.value) }))} inputMode="tel" />
+          <TextField label="Senha inicial" type="password" value={managerForm.password} onChange={(e) => setManagerForm((f) => ({ ...f, password: e.target.value }))} error={managerErrors.password} hint="Pelo menos 8 caracteres." autoComplete="new-password" />
+        </form>
+      </Modal>
 
       <Modal open={open} title="Novo profissional" onClose={() => setOpen(false)}
         footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancelar</Button><Button type="submit" form="new-pro" loading={create.isPending}>Cadastrar</Button></>}>

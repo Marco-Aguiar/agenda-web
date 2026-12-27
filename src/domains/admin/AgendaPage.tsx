@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, Check, ChevronLeft, ChevronRight, MessageCircle, UserX } from 'lucide-react'
+import { Ban, CalendarClock, Check, ChevronLeft, ChevronRight, MessageCircle, Plus, UserX } from 'lucide-react'
 import { useState } from 'react'
-import { appointmentApi, professionalApi } from '../../api/staff'
+import { appointmentApi, catalogApi, professionalApi } from '../../api/staff'
 import type { Appointment, AppointmentStatus } from '../../api/types'
 import { useAuth } from '../../auth/AuthProvider'
 import { usePermission } from '../../auth/usePermission'
@@ -9,11 +9,12 @@ import { Badge } from '../../components/ui/Badge'
 import type { Tone } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
-import { SelectField } from '../../components/ui/Field'
+import { SelectField, TextField } from '../../components/ui/Field'
+import { Modal } from '../../components/ui/Modal'
 import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui/feedback'
 import { useToast } from '../../components/ui/Toast'
 import { formatPhone, money, whatsappLink } from '../../lib/format'
-import { addDays, dateLong, timeOf, todayIn } from '../../lib/time'
+import { addDays, dateLong, timeOf, todayIn, zonedLocalToInstant } from '../../lib/time'
 
 const STATUS: Record<AppointmentStatus, { label: string; tone: Tone }> = {
   HOLD: { label: 'Reservado', tone: 'neutral' },
@@ -37,6 +38,8 @@ export function AgendaPage() {
   const [date, setDate] = useState(today)
   const [professionalId, setProfessionalId] = useState('')
   const [pending, setPending] = useState<Action | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [rescheduling, setRescheduling] = useState<Appointment | null>(null)
 
   const professionals = useQuery({ queryKey: ['professionals', tenantId], queryFn: professionalApi.list, enabled: can('panel:manage') })
   const agenda = useQuery({
@@ -69,6 +72,9 @@ export function AgendaPage() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['agenda', tenantId] }),
   })
 
+  const catalog = useQuery({ queryKey: ['catalog', tenantId], queryFn: catalogApi.list, enabled: creating })
+  const invalidateAgenda = () => queryClient.invalidateQueries({ queryKey: ['agenda', tenantId] })
+
   const items = agenda.data ?? []
   const active = items.filter((a) => a.status === 'CONFIRMED' || a.status === 'COMPLETED')
   const revenue = active.reduce((sum, a) => sum + a.priceCents, 0)
@@ -84,6 +90,7 @@ export function AgendaPage() {
         <Button variant="secondary" size="sm" aria-label="Próximo dia" onClick={() => setDate(addDays(date, 1))} icon={<ChevronRight className="size-4" aria-hidden />} />
         <label className="sr-only" htmlFor="agenda-date">Escolher data</label>
         <input id="agenda-date" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-9 rounded-lg border border-line bg-surface px-2 text-sm" />
+        <Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating(true)}>Novo agendamento</Button>
         {can('panel:manage') && (professionals.data?.length ?? 0) > 1 && (
           <div className="ml-auto min-w-44">
             <SelectField label="Profissional" value={professionalId} onChange={(e) => setProfessionalId(e.target.value)}>
@@ -110,7 +117,7 @@ export function AgendaPage() {
           </div>
 
           {items.length === 0 ? (
-            <EmptyState title="Nenhum agendamento neste dia">Quando os clientes agendarem pelo link ou pelo WhatsApp, eles aparecem aqui.</EmptyState>
+            <EmptyState title="Nenhum agendamento neste dia">Quando os clientes agendarem pelo link, pelo WhatsApp ou você criar um agendamento manual, eles aparecem aqui.</EmptyState>
           ) : (
             <ul className="flex flex-col gap-3">
               {items.map((a) => {
@@ -125,6 +132,7 @@ export function AgendaPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-bold">{a.customerName}</p>
                         <Badge tone={s.tone}>{s.label}</Badge>
+                        {a.source === 'PANEL' && <Badge tone="neutral">Manual</Badge>}
                         {a.countsAsAbsence && a.status !== 'NO_SHOW' && <Badge tone="warn">Conta como falta</Badge>}
                       </div>
                       <p className="text-[15px]">{a.serviceName}{can('panel:manage') && <span className="text-muted"> com {a.professionalName}</span>}</p>
@@ -136,6 +144,7 @@ export function AgendaPage() {
                         <div className="mt-3 flex flex-wrap gap-2">
                           {started && <Button size="sm" icon={<Check className="size-4" aria-hidden />} onClick={() => setPending({ kind: 'complete', appointment: a })}>Concluir</Button>}
                           {started && <Button size="sm" variant="secondary" icon={<UserX className="size-4" aria-hidden />} onClick={() => setPending({ kind: 'noShow', appointment: a })}>Faltou</Button>}
+                          <Button size="sm" variant="secondary" icon={<CalendarClock className="size-4" aria-hidden />} onClick={() => setRescheduling(a)}>Remarcar</Button>
                           <Button size="sm" variant="ghost" icon={<Ban className="size-4" aria-hidden />} onClick={() => setPending({ kind: 'cancel', appointment: a })}>Cancelar</Button>
                         </div>
                       )}
@@ -147,6 +156,27 @@ export function AgendaPage() {
           )}
         </>
       )}
+
+      <ManualAppointmentModal key={date}
+        open={creating}
+        date={date}
+        timeZone={tz}
+        services={(catalog.data ?? []).filter((item) => item.active)}
+        professionals={(professionals.data ?? []).filter((professional) => professional.active)}
+        canChooseProfessional={can('panel:manage')}
+        ownProfessionalId={me.professionalId}
+        onClose={() => setCreating(false)}
+        onCreated={() => { setCreating(false); invalidateAgenda() }}
+      />
+
+      <RescheduleModal
+        appointment={rescheduling}
+        timeZone={tz}
+        professionals={(professionals.data ?? []).filter((professional) => professional.active)}
+        canChooseProfessional={can('panel:manage')}
+        onClose={() => setRescheduling(null)}
+        onRescheduled={() => { setRescheduling(null); invalidateAgenda() }}
+      />
 
       <ConfirmDialog
         open={!!pending}
@@ -191,5 +221,140 @@ function AgendaSkeleton() {
         ))}
       </ul>
     </div>
+  )
+}
+
+function ManualAppointmentModal({ open, date, timeZone, services, professionals, canChooseProfessional, ownProfessionalId, onClose, onCreated }: {
+  open: boolean
+  date: string
+  timeZone: string
+  services: { id: string; name: string }[]
+  professionals: { id: string; displayName: string }[]
+  canChooseProfessional: boolean
+  ownProfessionalId: string | null
+  onClose: () => void
+  onCreated: () => void
+}) {
+  const toast = useToast()
+  const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [serviceId, setServiceId] = useState('')
+  const [professionalId, setProfessionalId] = useState('')
+  const [day, setDay] = useState(date)
+  const [clock, setClock] = useState('10:00')
+  const [notifyCustomer, setNotifyCustomer] = useState(true)
+
+  const create = useMutation({
+    mutationFn: () => appointmentApi.createManual({
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      serviceId,
+      professionalId: canChooseProfessional ? (professionalId || null) : ownProfessionalId,
+      startAt: zonedLocalToInstant(day, clock, timeZone),
+      notifyCustomer,
+    }),
+    onSuccess: () => { toast.success('Agendamento manual criado.'); onCreated() },
+    onError: (error) => toast.error(error),
+  })
+
+  const valid = customerName.trim().length >= 2 && customerPhone.replace(/\D/g, '').length >= 10 && !!serviceId && !!day && !!clock
+
+  return (
+    <Modal
+      open={open}
+      title="Novo agendamento manual"
+      onClose={onClose}
+      footer={(
+        <>
+          <Button variant="secondary" onClick={onClose}>Voltar</Button>
+          <Button loading={create.isPending} disabled={!valid} onClick={() => create.mutate()}>Criar agendamento</Button>
+        </>
+      )}
+    >
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-muted">Para cliente de telefone ou balcão. Ele entra confirmado, sem código de verificação, e o horário sai da venda online.</p>
+        <TextField label="Nome do cliente" value={customerName} onChange={(e) => setCustomerName(e.target.value)} autoComplete="name" />
+        <TextField label="WhatsApp do cliente" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="(15) 99999-0000" />
+        <SelectField label="Serviço" value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
+          <option value="">Escolha o serviço</option>
+          {services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
+        </SelectField>
+        {canChooseProfessional && (
+          <SelectField label="Profissional" value={professionalId} onChange={(e) => setProfessionalId(e.target.value)}>
+            <option value="">Qualquer profissional disponível</option>
+            {professionals.map((professional) => <option key={professional.id} value={professional.id}>{professional.displayName}</option>)}
+          </SelectField>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <TextField label="Data" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+          <TextField label="Hora" type="time" value={clock} onChange={(e) => setClock(e.target.value)} />
+        </div>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={notifyCustomer} onChange={(e) => setNotifyCustomer(e.target.checked)} className="mt-1" />
+          <span>Avisar o cliente por WhatsApp</span>
+        </label>
+      </div>
+    </Modal>
+  )
+}
+
+function RescheduleModal({ appointment, timeZone, professionals, canChooseProfessional, onClose, onRescheduled }: {
+  appointment: Appointment | null
+  timeZone: string
+  professionals: { id: string; displayName: string }[]
+  canChooseProfessional: boolean
+  onClose: () => void
+  onRescheduled: () => void
+}) {
+  const toast = useToast()
+  const [day, setDay] = useState('')
+  const [clock, setClock] = useState('10:00')
+  const [professionalId, setProfessionalId] = useState('')
+  const [notifyCustomer, setNotifyCustomer] = useState(true)
+
+  const reschedule = useMutation({
+    mutationFn: () => appointmentApi.rescheduleManual(appointment!.id, {
+      startAt: zonedLocalToInstant(day, clock, timeZone),
+      professionalId: canChooseProfessional ? (professionalId || appointment!.professionalId) : appointment!.professionalId,
+      notifyCustomer,
+    }),
+    onSuccess: () => { toast.success('Agendamento remarcado.'); onRescheduled() },
+    onError: (error) => toast.error(error),
+  })
+
+  return (
+    <Modal
+      open={!!appointment}
+      title="Remarcar agendamento"
+      onClose={onClose}
+      footer={(
+        <>
+          <Button variant="secondary" onClick={onClose}>Voltar</Button>
+          <Button loading={reschedule.isPending} disabled={!day || !clock} onClick={() => reschedule.mutate()}>Confirmar remarcação</Button>
+        </>
+      )}
+    >
+      {appointment && (
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted">
+            {appointment.customerName}, {appointment.serviceName} com {appointment.professionalName}. Remarcação pela equipe não conta como falta.
+          </p>
+          {canChooseProfessional && (
+            <SelectField label="Profissional" value={professionalId} onChange={(e) => setProfessionalId(e.target.value)}>
+              <option value="">Manter {appointment.professionalName}</option>
+              {professionals.map((professional) => <option key={professional.id} value={professional.id}>{professional.displayName}</option>)}
+            </SelectField>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="Nova data" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+            <TextField label="Nova hora" type="time" value={clock} onChange={(e) => setClock(e.target.value)} />
+          </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={notifyCustomer} onChange={(e) => setNotifyCustomer(e.target.checked)} className="mt-1" />
+            <span>Avisar o cliente por WhatsApp</span>
+          </label>
+        </div>
+      )}
+    </Modal>
   )
 }

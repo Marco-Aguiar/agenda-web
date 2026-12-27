@@ -1,4 +1,3 @@
-
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { Check, Circle } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -79,7 +78,7 @@ export function OnboardingPage() {
     {
       done: activeProfessionals.length > 0,
       title: 'Cadastre a equipe',
-      text: 'Cada profissional ganha um login para definir os próprios horários, preços e folgas.',
+      text: 'Cada profissional ganha um login para definir os próprios horários, preços e folgas. Se você também atende, crie seu perfil com o mesmo login de dono.',
       to: '/painel/equipe',
       cta: 'Cadastrar equipe',
     },
@@ -89,6 +88,13 @@ export function OnboardingPage() {
       text: 'Ele aparece para os clientes na página de agendamento.',
       to: '/painel/configuracoes',
       cta: 'Informar horário',
+    },
+    {
+      done: Boolean(tenant.whatsappPhoneId),
+      title: 'Conecte o WhatsApp',
+      text: 'Necessário para código de verificação, confirmações e lembretes automáticos. Sem ele, o link público não conclui o agendamento.',
+      to: '/painel/configuracoes',
+      cta: 'Conectar WhatsApp',
     },
     {
       done: professionalReady,
@@ -183,7 +189,7 @@ export function OnboardingPage() {
 
           <div className="min-w-0">
             <p className="font-bold">
-              5. Divulgue o seu link
+              6. Divulgue o seu link
             </p>
 
             <p className="break-all text-[15px] text-muted">
@@ -202,8 +208,8 @@ export function OnboardingPage() {
 
       <p className="mt-6 text-sm text-muted">
         Cada profissional pode acessar o painel com seu próprio e-mail e senha
-        para configurar os horários, serviços, preços e folgas na área de
-        configuração profissional.
+        para configurar os horários, serviços, preços e folgas. Se você é o dono
+        e também atende, seu perfil profissional usa o mesmo login.
       </p>
     </>
   )

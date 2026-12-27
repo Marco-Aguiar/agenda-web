@@ -16,9 +16,8 @@ import { type DayRange, validateRanges } from '../../lib/ranges'
 import { WeeklyRangesEditor } from './WeeklyRangesEditor'
 
 export function SettingsPage() {
-  const { me, tenant } = useAuth()
+  const { tenant } = useAuth()
   const { can } = usePermission()
-  const tenantId = me.tenantId
   const toast = useToast()
   const queryClient = useQueryClient()
 
@@ -35,7 +34,7 @@ export function SettingsPage() {
       whatsappPhoneId: form.whatsappPhoneId.trim(),
       minCancelNoticeMin: Number(form.minCancelNoticeMin), autoCompleteHours: Number(form.autoCompleteHours),
     }),
-    onSuccess: () => { toast.success('Ajustes salvos.'); queryClient.invalidateQueries({ queryKey: ['tenant', tenantId] }) },
+    onSuccess: () => { toast.success('Ajustes salvos.'); queryClient.invalidateQueries({ queryKey: ['tenant'] }) },
     onError: toast.error,
   })
 
@@ -96,7 +95,7 @@ export function SettingsPage() {
       </form>
       </fieldset>
 
-      <ReminderRules />
+      <ReminderRules whatsappConnected={Boolean(tenant.whatsappPhoneId)} />
 
       <BusinessHours />
     </>
@@ -109,7 +108,7 @@ const REMINDER_PRESETS: { minutesBefore: number; label: string }[] = [
   { minutesBefore: 30, label: '30 minutos antes' },
 ]
 
-function ReminderRules() {
+function ReminderRules({ whatsappConnected }: { whatsappConnected: boolean }) {
   const { me } = useAuth()
   const { can } = usePermission()
   const tenantId = me.tenantId
@@ -138,6 +137,11 @@ function ReminderRules() {
     <section className="mb-8 max-w-xl">
       <h2 className="text-lg font-bold">Lembretes por WhatsApp</h2>
       <p className="mb-3 text-[15px] text-muted">Enviamos mensagem automática para o cliente antes do horário.</p>
+      {!whatsappConnected && (
+        <p role="alert" className="mb-3 rounded-lg bg-tonic-soft p-3 text-sm text-tonic">
+          O WhatsApp ainda não está conectado. Você pode deixar os lembretes configurados, mas eles só serão enviados depois que o número e os modelos de mensagem estiverem ativos.
+        </p>
+      )}
       {query.isPending && <Spinner />}
       {query.isError && <ErrorNote error={query.error} onRetry={() => query.refetch()} />}
       {query.data !== undefined && (

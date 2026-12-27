@@ -41,6 +41,10 @@ export interface Professional {
   id: string; userId: string; displayName: string; email: string | null; bufferMin: number; slotStepMin: number; active: boolean
 }
 export interface CreateProfessionalRequest { displayName: string; email: string; phone?: string; password: string }
+/** Dono que também atende: cria o próprio perfil profissional com o mesmo login. */
+export interface CreateOwnProfessionalRequest { displayName?: string }
+export interface Manager { userId: string; tenantId: string; role: 'MANAGER'; name: string; email: string; active: boolean }
+export interface CreateManagerRequest { name: string; email: string; phone?: string; password: string }
 export interface UpdateProfessionalRequest { displayName?: string; bufferMin?: number; slotStepMin?: number; active?: boolean }
 export interface WorkWindow { weekday: number; startMin: number; endMin: number }
 export type ExceptionKind = 'OFF' | 'WORK'
@@ -52,7 +56,16 @@ export type AppointmentStatus = 'HOLD' | 'CONFIRMED' | 'COMPLETED' | 'NO_SHOW' |
 export interface Appointment {
   id: string; status: AppointmentStatus; startAt: string; endAt: string
   professionalId: string; professionalName: string; customerId: string; customerName: string; customerPhone: string
-  serviceId: string; serviceName: string; priceCents: number; countsAsAbsence: boolean; source: 'LINK' | 'WHATSAPP'
+  serviceId: string; serviceName: string; priceCents: number; countsAsAbsence: boolean; source: 'LINK' | 'WHATSAPP' | 'PANEL'
+}
+
+/** Agendamento manual do painel (telefone/balcão). startAt é ISO instant, ex.: 2027-01-12T13:00:00Z. */
+export interface CreateManualAppointmentRequest {
+  customerId?: string; customerName?: string; customerPhone?: string; customerEmail?: string
+  serviceId: string; professionalId?: string | null; startAt: string; notifyCustomer?: boolean
+}
+export interface RescheduleManualAppointmentRequest {
+  startAt: string; professionalId?: string | null; anyProfessional?: boolean; notifyCustomer?: boolean
 }
 
 export type AbsenceLevel = 'NOVO_CLIENTE' | 'NUNCA_FALTA' | 'FALTA_RARAMENTE' | 'FALTA_AS_VEZES' | 'FALTA_COM_FREQUENCIA'
