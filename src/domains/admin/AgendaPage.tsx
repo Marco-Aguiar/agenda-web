@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, CalendarClock, Check, ChevronLeft, ChevronRight, MessageCircle, Plus, UserX } from 'lucide-react'
 import { useState } from 'react'
 import { appointmentApi, catalogApi, professionalApi } from '../../api/staff'
@@ -223,6 +223,29 @@ function AgendaSkeleton() {
     </div>
   )
 }
+/** Máscara de telefone brasileiro: (15) 99999-0000, no máximo 11 dígitos. */
+function maskPhone(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 11)
+  if (digits.length <= 2) return digits ? `(${digits}` : ''
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`
+  if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`
+}
+
+/** Profissionais ativos que realizam o serviço escolhido (offer ativa). */
+function useProfessionalsForService(professionals: { id: string; displayName: string }[], serviceId: string) {
+  const offers = useQueries({
+    queries: professionals.map((professional) => ({
+      queryKey: ['professional-offers', professional.id],
+      queryFn: () => professionalApi.offers(professional.id),
+      enabled: !!serviceId,
+    })),
+  })
+  const loading = !!serviceId && offers.some((q) => q.isPending)
+  const filtered = !serviceId ? professionals : professionals.filter((professional, i) =>
+    (offers[i].data ?? []).some((offer) => offer.serviceId === serviceId && offer.active))
+  return { filtered, loading }
+}
 
 function ManualAppointmentModal({ open, date, timeZone, services, professionals, canChooseProfessional, ownProfessionalId, onClose, onCreated }: {
   open: boolean
@@ -243,6 +266,9 @@ function ManualAppointmentModal({ open, date, timeZone, services, professionals,
   const [day, setDay] = useState(date)
   const [clock, setClock] = useState('10:00')
   const [notifyCustomer, setNotifyCustomer] = useState(true)
+  const { filtered: serviceProfessionals, loading: loadingProfessionals } =
+    useProfessionalsForService(professionals, serviceId)
+  const noProfessionalForService = !!serviceId && professionals.length > 0 && !loadingProfessionals && serviceProfessionals.length === 0
 
   const create = useMutation({
     mutationFn: () => appointmentApi.createManual({
@@ -254,10 +280,10 @@ function ManualAppointmentModal({ open, date, timeZone, services, professionals,
       notifyCustomer,
     }),
     onSuccess: () => { toast.success('Agendamento manual criado.'); onCreated() },
-    onError: (error) => toast.error(error),
+    onError: (e) => toast.error(e),
   })
 
-  const valid = customerName.trim().length >= 2 && customerPhone.replace(/\D/g, '').length >= 10 && !!serviceId && !!day && !!clock
+  const valid = customerName.trim().length >= 2 && customerPhone.replace(/\D/g, '').length >= 10 && !!serviceId && !!day && !!clock && !noProfessionalForService
 
   return (
     <Modal
@@ -274,16 +300,27 @@ function ManualAppointmentModal({ open, date, timeZone, services, professionals,
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted">Para cliente de telefone ou balcão. Ele entra confirmado, sem código de verificação, e o horário sai da venda online.</p>
         <TextField label="Nome do cliente" value={customerName} onChange={(e) => setCustomerName(e.target.value)} autoComplete="name" />
-        <TextField label="WhatsApp do cliente" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="(15) 99999-0000" />
-        <SelectField label="Serviço" value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
+        <TextField label="WhatsApp do cliente" value={customerPhone} onChange={(e) => setCustomerPhone(maskPhone(e.target.value))} inputMode="tel" autoComplete="tel" placeholder="(15) 99999-0000" maxLength={15} />
+        <SelectField label="Serviço" value={serviceId} onChange={(e) => { setServiceId(e.target.value); setProfessionalId('') }}>
           <option value="">Escolha o serviço</option>
           {services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
         </SelectField>
         {canChooseProfessional && (
-          <SelectField label="Profissional" value={professionalId} onChange={(e) => setProfessionalId(e.target.value)}>
-            <option value="">Qualquer profissional disponível</option>
-            {professionals.map((professional) => <option key={professional.id} value={professional.id}>{professional.displayName}</option>)}
-          </SelectField>
+          noProfessionalForService ? (
+            <p className="rounded-xl border border-line bg-surface p-3 text-sm text-muted">
+              No momento não há profissionais registrados para esse serviço.
+            </p>
+          ) : (
+            <SelectField label="Profissional" value={professionalId} onChange={(e) => setProfessionalId(e.target.value)}>
+              <option value="">Qualquer profissional disponível</option>
+              {serviceProfessionals.map((professional) => <option key={professional.id} value={professional.id}>{professional.displayName}</option>)}
+            </SelectField>
+          )
+        )}
+        {!canChooseProfessional && noProfessionalForService && (
+          <p className="rounded-xl border border-line bg-surface p-3 text-sm text-muted">
+            No momento não há profissionais registrados para esse serviço.
+          </p>
         )}
         <div className="grid grid-cols-2 gap-3">
           <TextField label="Data" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
@@ -311,6 +348,8 @@ function RescheduleModal({ appointment, timeZone, professionals, canChooseProfes
   const [clock, setClock] = useState('10:00')
   const [professionalId, setProfessionalId] = useState('')
   const [notifyCustomer, setNotifyCustomer] = useState(true)
+  const { filtered: serviceProfessionals } =
+    useProfessionalsForService(professionals, appointment?.serviceId ?? '')
 
   const reschedule = useMutation({
     mutationFn: () => appointmentApi.rescheduleManual(appointment!.id, {
@@ -319,7 +358,7 @@ function RescheduleModal({ appointment, timeZone, professionals, canChooseProfes
       notifyCustomer,
     }),
     onSuccess: () => { toast.success('Agendamento remarcado.'); onRescheduled() },
-    onError: (error) => toast.error(error),
+    onError: (e) => toast.error(e),
   })
 
   return (
@@ -342,7 +381,7 @@ function RescheduleModal({ appointment, timeZone, professionals, canChooseProfes
           {canChooseProfessional && (
             <SelectField label="Profissional" value={professionalId} onChange={(e) => setProfessionalId(e.target.value)}>
               <option value="">Manter {appointment.professionalName}</option>
-              {professionals.map((professional) => <option key={professional.id} value={professional.id}>{professional.displayName}</option>)}
+              {serviceProfessionals.map((professional) => <option key={professional.id} value={professional.id}>{professional.displayName}</option>)}
             </SelectField>
           )}
           <div className="grid grid-cols-2 gap-3">

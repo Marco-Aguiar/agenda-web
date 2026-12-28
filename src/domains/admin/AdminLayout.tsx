@@ -1,4 +1,3 @@
-
 import clsx from 'clsx'
 import {
   CalendarDays,
@@ -38,6 +37,16 @@ export function AdminLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const mySchedule: NavItem[] = me.professionalId
+    ? [
+        {
+          to: '/painel/minha-agenda',
+          label: 'Meus horários',
+          icon: UserCog,
+        },
+      ]
+    : []
+
   const items: NavItem[] = can('panel:manage')
     ? [
         {
@@ -61,6 +70,7 @@ export function AdminLayout() {
           label: 'Equipe',
           icon: UserCog,
         },
+        ...mySchedule,
         {
           to: '/painel/servicos',
           label: 'Serviços',
@@ -84,11 +94,7 @@ export function AdminLayout() {
           label: 'Clientes',
           icon: Users,
         },
-        {
-          to: '/painel/minha-agenda',
-          label: 'Meus horários',
-          icon: UserCog,
-        },
+        ...mySchedule,
       ]
 
   return (
@@ -209,7 +215,7 @@ export function AdminLayout() {
             >
               <item.icon className="size-5 shrink-0" aria-hidden />
 
-              <span className="truncate px-0.5"> 
+              <span className="truncate px-0.5">
                 {item.label}
               </span>
             </NavLink>
