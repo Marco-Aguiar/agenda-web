@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
+import type { StaffRole } from '../api/types'
+import { RequireAuth } from '../auth/AuthProvider'
 import { ToastProvider } from '../components/ui/Toast'
 
 type Handler = (url: URL, init: RequestInit) => { status?: number; body?: unknown }
@@ -31,4 +33,17 @@ export function renderApp(ui: ReactNode, route: string) {
       </ToastProvider>
     </QueryClientProvider>,
   )
+}
+
+/** Renderiza uma tela do painel já autenticada no papel informado. */
+export function renderStaff(role: StaffRole, page: ReactNode, routes: Record<string, Handler>, path = '/x', pattern = '/x') {
+  localStorage.setItem('agenda.staff.token', 'tok')
+  const calls = mockApi({
+    'GET /api/auth/me': () => ({ body: { userId: 'u1', tenantId: 't1', role, name: 'Zé', email: 'ze@t.com', professionalId: 'p1' } }),
+    'GET /api/tenant': () => ({ body: { id: 't1', slug: 'b', name: 'B', timezone: 'America/Sao_Paulo' } }),
+    'GET /api/professionals': () => ({ body: [] }),
+    ...routes,
+  })
+  renderApp(<Routes><Route path={pattern} element={<RequireAuth>{page}</RequireAuth>} /></Routes>, path)
+  return calls
 }

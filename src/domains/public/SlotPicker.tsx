@@ -99,14 +99,15 @@ export function SlotPicker({ itemId, professionalId, onPick }: Props) {
         <section aria-live="polite">
           {result.isPending && <Spinner label="Procurando horários" />}
           {result.isError && <ErrorNote error={result.error} onRetry={() => result.refetch()} />}
-          {result.data && <Results data={result.data} onPick={onPick} onMore={(last) => setSearchAt(addMinutesLocal(last.localStart, 1))} timezone={info.timezone} />}
+          {result.data && <Results showName={!!professionalId} data={result.data} onPick={onPick} onMore={(last) => setSearchAt(addMinutesLocal(last.localStart, 1))} timezone={info.timezone} />}
         </section>
       )}
     </div>
   )
 }
 
-function Results({ data, onPick, onMore, timezone }: {
+function Results({ data, onPick, onMore, timezone, showName }: {
+  showName: boolean
   data: { available: boolean; exact: SlotView | null; suggestions: SlotView[] }
   onPick: (slot: SlotView) => void
   onMore: (last: SlotView) => void
@@ -116,7 +117,7 @@ function Results({ data, onPick, onMore, timezone }: {
     return (
       <div className="rounded-2xl border border-tonic/40 bg-tonic-soft p-4">
         <p className="font-bold text-tonic">Esse horário está livre!</p>
-        <p className="mt-1 text-[15px]">{whenShort(data.exact.startAt, timezone)} com {data.exact.professionalName}</p>
+        <p className="mt-1 text-[15px]">{whenShort(data.exact.startAt, timezone)} {showName && ` com ${data.exact.professionalName}`}</p>
         <Button className="mt-3" full onClick={() => onPick(data.exact!)}>Escolher este horário</Button>
       </div>
     )
@@ -142,7 +143,7 @@ function Results({ data, onPick, onMore, timezone }: {
               className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left transition hover:border-brand"
             >
               <span className="font-semibold">{whenShort(s.startAt, timezone)}</span>
-              <span className="text-sm text-muted">{s.professionalName}</span>
+              {showName && <span className="text-sm text-muted">{s.professionalName}</span>}
             </button>
           </li>
         ))}

@@ -11,11 +11,13 @@ import type { Tone } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { TextField } from '../../components/ui/Field'
+import { Tabs } from '../../components/ui/Tabs'
 import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui/feedback'
 import { useToast } from '../../components/ui/Toast'
 import { formatPhone, whatsappLink } from '../../lib/format'
 import { useDebounced } from '../../lib/useDebounced'
 import { CustomerRecord } from './CustomerRecord'
+import { InactiveCustomers } from './InactiveCustomers'
 
 export const LEVELS: Record<AbsenceLevel, { label: string; tone: Tone }> = {
   NOVO_CLIENTE: { label: 'Novo cliente', tone: 'info' },
@@ -36,6 +38,7 @@ export function CustomersPage() {
   const [target, setTarget] = useState<{ customer: Customer; block: boolean } | null>(null)
 
   const [opened, setOpened] = useState<Customer | null>(null)
+  const [tab, setTab] = useState<'all' | 'inactive'>('all')
 
   const query = useInfiniteQuery({
     queryKey: ['customers', tenantId, term],
@@ -71,48 +74,53 @@ export function CustomersPage() {
   return (
     <>
       <PageHeader title="Clientes" subtitle={can('panel:manage') ? 'Todos os clientes do estabelecimento.' : 'Clientes que já foram atendidos por você.'} />
-      <div className="relative mb-4">
-        <Search className="pointer-events-none absolute left-3 top-[2.35rem] size-4 text-muted" aria-hidden />
-        <TextField label="Buscar por nome ou celular" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" type="search" />
-      </div>
-
-      {query.isPending && <CustomersSkeleton />}
-      {query.isError && <ErrorNote error={query.error} onRetry={() => query.refetch()} />}
-      {query.data && (customers.length === 0 ? (
-        <EmptyState title={term ? 'Nenhum cliente encontrado' : 'Ainda não há clientes'}>
-          {term ? 'Confira o nome ou o número digitado.' : 'Os clientes aparecem aqui depois do primeiro agendamento.'}
-        </EmptyState>
-      ) : (
+      <Tabs<'all' | 'inactive'> active={tab} onChange={setTab} tabs={[{ id: 'all', label: 'Todos' }, { id: 'inactive', label: 'Sumidos' }]} />
+      {tab === 'inactive' ? <InactiveCustomers /> : (
         <>
-          <ul className="flex flex-col gap-3">
-            {customers.map((c) => {
-              const level = LEVELS[c.absenceLevel]
-              return (
-                <li key={c.id} className="rounded-2xl border border-line bg-surface p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-bold">{c.name}</p>
-                    <Badge tone={level.tone}>{level.label}</Badge>
-                    {c.blocked && <Badge tone="bad">Bloqueado</Badge>}
-                  </div>
-                  <a href={whatsappLink(c.phone)} target="_blank" rel="noreferrer" className="text-sm font-medium text-tonic underline">{formatPhone(c.phone)}</a>
-                  <p className="text-sm text-muted">{c.absenceCount === 0 ? 'Nenhuma falta' : c.absenceCount === 1 ? '1 falta' : `${c.absenceCount} faltas`}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => setOpened(c)}>Ver ficha</Button>
-                    {c.blocked
-                      ? <Button size="sm" variant="secondary" onClick={() => setTarget({ customer: c, block: false })}>Desbloquear</Button>
-                      : <Button size="sm" variant="ghost" onClick={() => setTarget({ customer: c, block: true })}>Bloquear</Button>}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-          {query.hasNextPage && (
-            <Button variant="secondary" full onClick={() => query.fetchNextPage()} loading={query.isFetchingNextPage} className="mt-2">
-              Carregar mais
-            </Button>
-          )}
+        <div className="relative mb-4">
+          <Search className="pointer-events-none absolute left-3 top-[2.35rem] size-4 text-muted" aria-hidden />
+          <TextField label="Buscar por nome ou celular" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" type="search" />
+        </div>
+
+        {query.isPending && <CustomersSkeleton />}
+        {query.isError && <ErrorNote error={query.error} onRetry={() => query.refetch()} />}
+        {query.data && (customers.length === 0 ? (
+          <EmptyState title={term ? 'Nenhum cliente encontrado' : 'Ainda não há clientes'}>
+            {term ? 'Confira o nome ou o número digitado.' : 'Os clientes aparecem aqui depois do primeiro agendamento.'}
+          </EmptyState>
+        ) : (
+          <>
+            <ul className="flex flex-col gap-3">
+              {customers.map((c) => {
+                const level = LEVELS[c.absenceLevel]
+                return (
+                  <li key={c.id} className="rounded-2xl border border-line bg-surface p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-bold">{c.name}</p>
+                      <Badge tone={level.tone}>{level.label}</Badge>
+                      {c.blocked && <Badge tone="bad">Bloqueado</Badge>}
+                    </div>
+                    <a href={whatsappLink(c.phone)} target="_blank" rel="noreferrer" className="text-sm font-medium text-tonic underline">{formatPhone(c.phone)}</a>
+                    <p className="text-sm text-muted">{c.absenceCount === 0 ? 'Nenhuma falta' : c.absenceCount === 1 ? '1 falta' : `${c.absenceCount} faltas`}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button size="sm" variant="secondary" onClick={() => setOpened(c)}>Ver ficha</Button>
+                      {c.blocked
+                        ? <Button size="sm" variant="secondary" onClick={() => setTarget({ customer: c, block: false })}>Desbloquear</Button>
+                        : <Button size="sm" variant="ghost" onClick={() => setTarget({ customer: c, block: true })}>Bloquear</Button>}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+            {query.hasNextPage && (
+              <Button variant="secondary" full onClick={() => query.fetchNextPage()} loading={query.isFetchingNextPage} className="mt-2">
+                Carregar mais
+              </Button>
+            )}
+          </>
+        ))}
         </>
-      ))}
+      )}
 
       {opened && <CustomerRecord customer={opened} onClose={() => setOpened(null)} />}
 

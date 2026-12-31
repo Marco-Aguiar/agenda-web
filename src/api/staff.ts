@@ -3,7 +3,7 @@ import { staffSession } from './session'
 import type {
   Appointment, AppNotification, AuthResponse, BusinessHour, CatalogItem, CreateManagerRequest,
   CreateManualAppointmentRequest, CreateOwnProfessionalRequest, CreateProfessionalRequest, Customer,
-  CustomerSummary, ExceptionRequest, FinanceReport, Manager, PaymentInput, MeResponse, Offer, Professional, ReminderRule,
+  CustomerSummary, ExceptionRequest, FinanceReport, InactiveCustomer, InactiveQuery, ReactivationContact, ReactivationStatus, RotationEntry, Manager, PaymentInput, MeResponse, Offer, Professional, ReminderRule,
   RescheduleManualAppointmentRequest, ScheduleException, SignupRequest, Tenant,
   UpdateProfessionalRequest, UpdateTenantRequest, WorkWindow,
 } from './types'
@@ -91,12 +91,25 @@ export const appointmentApi = {
 }
 
 export const HISTORY_PAGE_SIZE = 20
+export const INACTIVE_PAGE_SIZE = 20
+
+export const rotationApi = {
+  list: () => staff<RotationEntry[]>('/api/rotation'),
+}
 
 export const customerApi = {
   list: (search: string, page = 0) => staff<Customer[]>(`/api/customers?search=${encodeURIComponent(search)}&page=${page}&size=30`),
   block: (id: string) => staff<Customer>(`/api/customers/${id}/block`, 'POST'),
   unblock: (id: string) => staff<Customer>(`/api/customers/${id}/unblock`, 'POST'),
   summary: (id: string) => staff<CustomerSummary>(`/api/customers/${id}/summary`),
+  inactive: ({ days, sort, includeNeverVisited, recontactDays, page }: InactiveQuery) =>
+    staff<InactiveCustomer[]>(
+      `/api/customers/inactive?days=${days}&sort=${sort}&includeNeverVisited=${includeNeverVisited}&page=${page}&size=${INACTIVE_PAGE_SIZE}${recontactDays === undefined ? '' : `&recontactDays=${recontactDays}`}`,
+    ),
+  reactivation: (id: string) => staff<ReactivationStatus>(`/api/customers/${id}/reactivation`),
+  markContacted: (id: string, note?: string) =>
+    staff<ReactivationContact>(`/api/customers/${id}/reactivation/contact`, 'POST', note ? { note } : undefined),
+  setOptOut: (id: string, optOut: boolean) => staff<ReactivationStatus>(`/api/customers/${id}/reactivation/opt-out`, 'PUT', { optOut }),
   history: (id: string, page = 0) => staff<Appointment[]>(`/api/customers/${id}/appointments?page=${page}&size=${HISTORY_PAGE_SIZE}`),
 }
 

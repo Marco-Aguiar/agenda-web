@@ -9,9 +9,11 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { TextField } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
+import { Tabs } from '../../components/ui/Tabs'
 import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui/feedback'
 import { useToast } from '../../components/ui/Toast'
 import { isEmail, maskPhone } from '../../lib/format'
+import { RotationPanel } from './RotationPanel'
 
 export function TeamPage() {
   const toast = useToast()
@@ -23,6 +25,7 @@ export function TeamPage() {
   const [form, setForm] = useState({ displayName: '', email: '', phone: '', password: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const { me } = useAuth()
+  const [tab, setTab] = useState<'team' | 'rotation'>('team')
   const tenantId = me.tenantId
   const query = useQuery({ queryKey: ['professionals', tenantId], queryFn: professionalApi.list })
   const managers = useQuery({ queryKey: ['managers', tenantId], queryFn: authApi.managers, enabled: me.role === 'OWNER' })
@@ -95,84 +98,89 @@ export function TeamPage() {
       <PageHeader title="Equipe" subtitle="Profissionais atendem e definem os próprios horários. Gerentes ajudam a administrar o painel."
         actions={<Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setOpen(true)}>Novo profissional</Button>} />
 
-      {me.role === 'OWNER' && !me.professionalId && (
-        <section className="mb-4 rounded-2xl border border-line bg-surface p-4">
-          <p className="font-bold">Você também atende?</p>
-          <p className="mt-1 text-sm text-muted">Crie seu perfil profissional usando o mesmo login de dono, sem outro e-mail ou senha.</p>
-          <Button className="mt-3" loading={createOwn.isPending} onClick={() => createOwn.mutate()}>Eu também atendo</Button>
-        </section>
-      )}
+      <Tabs<'team' | 'rotation'> active={tab} onChange={setTab} tabs={[{ id: 'team', label: 'Pessoas' }, { id: 'rotation', label: 'Rodízio' }]} />
+      {tab === 'rotation' ? <RotationPanel /> : (
+        <>
+        {me.role === 'OWNER' && !me.professionalId && (
+          <section className="mb-4 rounded-2xl border border-line bg-surface p-4">
+            <p className="font-bold">Você também atende?</p>
+            <p className="mt-1 text-sm text-muted">Crie seu perfil profissional usando o mesmo login de dono, sem outro e-mail ou senha.</p>
+            <Button className="mt-3" loading={createOwn.isPending} onClick={() => createOwn.mutate()}>Eu também atendo</Button>
+          </section>
+        )}
 
-      {query.isPending && <TeamSkeleton />}
-      {query.isError && <ErrorNote error={query.error} onRetry={() => query.refetch()} />}
-      {query.data?.some((p) => p.commissionPercent === 0) && (
-        <p className="mb-3 rounded-xl bg-brass-soft px-4 py-3 text-sm">
-          Há profissional com comissão 0%: os pagamentos confirmados dele vão 100% para a casa.
-          {me.role === 'OWNER' ? ' Abra o profissional, na aba Perfil, para ajustar.' : ' Só o dono pode ajustar.'}
-        </p>
-      )}
-      {query.data && (query.data.length === 0 ? (
-        <EmptyState title="Nenhum profissional ainda" action={<Button onClick={() => setOpen(true)}>Cadastrar o primeiro</Button>}>
-          Cadastre quem atende os clientes. Se você mesmo atende, use o botão “Eu também atendo” com o seu login de dono.
-        </EmptyState>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {query.data.map((p) => (
-            <li key={p.id}>
-              <Link to={`/painel/equipe/${p.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 transition hover:border-brand">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-bold">{p.displayName}</p>
-                    {p.userId === me.userId && <Badge tone="info">Você</Badge>}
-                    {!p.active && <Badge tone="neutral">Inativo</Badge>}
-                  </div>
-                  <p className="text-sm text-muted">{p.email}</p>
-                  <p className="text-sm text-muted">Grade de {p.slotStepMin} min · Comissão {p.commissionPercent.toLocaleString('pt-BR')}%</p>
-                </div>
-                <ChevronRight className="size-5 text-muted" aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ))}
-
-      {me.role === 'OWNER' && (
-        <section className="mt-8">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold">Gerentes</h2>
-              <p className="text-sm text-muted">Ajudam a administrar agenda, equipe e clientes, sem acesso de dono.</p>
-            </div>
-            <Button variant="secondary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setManagerOpen(true)}>Novo gerente</Button>
-          </div>
-          {managers.isPending && <TeamSkeleton />}
-          {managers.isError && <ErrorNote error={managers.error} onRetry={() => managers.refetch()} />}
-          {managers.data && (managers.data.length === 0 ? (
-            <EmptyState title="Nenhum gerente ainda">Cadastre uma pessoa de confiança para ajudar na recepção e na agenda.</EmptyState>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {managers.data.map((manager) => (
-                <li key={manager.userId} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4">
+        {query.isPending && <TeamSkeleton />}
+        {query.isError && <ErrorNote error={query.error} onRetry={() => query.refetch()} />}
+        {query.data?.some((p) => p.commissionPercent === 0) && (
+          <p className="mb-3 rounded-xl bg-brass-soft px-4 py-3 text-sm">
+            Há profissional com comissão 0%: os pagamentos confirmados dele vão 100% para a casa.
+            {me.role === 'OWNER' ? ' Abra o profissional, na aba Perfil, para ajustar.' : ' Só o dono pode ajustar.'}
+          </p>
+        )}
+        {query.data && (query.data.length === 0 ? (
+          <EmptyState title="Nenhum profissional ainda" action={<Button onClick={() => setOpen(true)}>Cadastrar o primeiro</Button>}>
+            Cadastre quem atende os clientes. Se você mesmo atende, use o botão “Eu também atendo” com o seu login de dono.
+          </EmptyState>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {query.data.map((p) => (
+              <li key={p.id}>
+                <Link to={`/painel/equipe/${p.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 transition hover:border-brand">
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="font-bold">{manager.name}</p>
-                      {!manager.active && <Badge tone="neutral">Inativo</Badge>}
+                      <p className="font-bold">{p.displayName}</p>
+                      {p.userId === me.userId && <Badge tone="info">Você</Badge>}
+                      {!p.active && <Badge tone="neutral">Inativo</Badge>}
                     </div>
-                    <p className="text-sm text-muted">{manager.email}</p>
+                    <p className="text-sm text-muted">{p.email}</p>
+                    <p className="text-sm text-muted">Grade de {p.slotStepMin} min · Comissão {p.commissionPercent.toLocaleString('pt-BR')}%</p>
                   </div>
-                  <Button
-                    size="sm"
-                    variant={manager.active ? 'ghost' : 'secondary'}
-                    loading={toggleManager.isPending}
-                    onClick={() => toggleManager.mutate({ id: manager.userId, active: !manager.active })}
-                  >
-                    {manager.active ? 'Desativar' : 'Reativar'}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ))}
-        </section>
+                  <ChevronRight className="size-5 text-muted" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ))}
+
+        {me.role === 'OWNER' && (
+          <section className="mt-8">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold">Gerentes</h2>
+                <p className="text-sm text-muted">Ajudam a administrar agenda, equipe e clientes, sem acesso de dono.</p>
+              </div>
+              <Button variant="secondary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setManagerOpen(true)}>Novo gerente</Button>
+            </div>
+            {managers.isPending && <TeamSkeleton />}
+            {managers.isError && <ErrorNote error={managers.error} onRetry={() => managers.refetch()} />}
+            {managers.data && (managers.data.length === 0 ? (
+              <EmptyState title="Nenhum gerente ainda">Cadastre uma pessoa de confiança para ajudar na recepção e na agenda.</EmptyState>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {managers.data.map((manager) => (
+                  <li key={manager.userId} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="font-bold">{manager.name}</p>
+                        {!manager.active && <Badge tone="neutral">Inativo</Badge>}
+                      </div>
+                      <p className="text-sm text-muted">{manager.email}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant={manager.active ? 'ghost' : 'secondary'}
+                      loading={toggleManager.isPending}
+                      onClick={() => toggleManager.mutate({ id: manager.userId, active: !manager.active })}
+                    >
+                      {manager.active ? 'Desativar' : 'Reativar'}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </section>
+        )}
+        </>
       )}
 
       <Modal open={managerOpen} title="Novo gerente" onClose={() => setManagerOpen(false)}

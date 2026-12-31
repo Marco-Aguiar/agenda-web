@@ -86,6 +86,31 @@ describe('agendamento pelo link público', () => {
     expect(calls.find((c) => c.path.includes('/availability'))!.path).not.toContain('professionalId')
   })
 
+  it('"qualquer profissional" reserva sem professionalId, para o rodízio decidir', async () => {
+    const user = userEvent.setup()
+    const calls = mockApi({
+      'GET /api/public/barbearia-teste': () => ({ body: INFO }),
+      'GET /api/public/barbearia-teste/availability': () => ({ body: { available: true, exact: SLOT, suggestions: [] } }),
+      'POST /api/public/barbearia-teste/appointments': () => ({
+        status: 201, body: { appointmentId: 'appt-1', professionalId: 'pro-joao', startAt: SLOT.startAt, holdExpiresAt: new Date(Date.now() + 10 * 60_000).toISOString() },
+      }),
+    })
+    renderApp(bookingApp(), '/b/barbearia-teste')
+    await user.click(await screen.findByRole('button', { name: /Corte/ }))
+    await user.click(await screen.findByRole('button', { name: /Qualquer profissional/ }))
+    await user.click(await screen.findByRole('button', { name: 'Ver horário' }))
+    // o nome da previsão não aparece: só é definitivo depois de reservar
+    expect(await screen.findByText('Esse horário está livre!')).toBeInTheDocument()
+    expect(screen.queryByText(/João Barbeiro/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Escolher este horário' }))
+    await user.type(await screen.findByLabelText('Nome'), 'Maria Cliente')
+    await user.type(screen.getByLabelText('E-mail'), 'maria@teste.com')
+    await user.type(screen.getByLabelText(/Celular/), '15999990003')
+    await user.click(screen.getByRole('button', { name: /Reservar/ }))
+    await screen.findByText('Digite o código')
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ professionalId: null })
+  })
+
   it('volta para a escolha de horário quando alguém ocupou o horário antes', async () => {
     const user = userEvent.setup()
     mockApi({

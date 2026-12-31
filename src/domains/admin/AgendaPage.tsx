@@ -137,6 +137,7 @@ export function AgendaPage() {
                         <Badge tone={s.tone}>{s.label}</Badge>
                         {a.paymentStatus === 'PENDING' && <Badge tone="warn">Pagamento pendente</Badge>}
                         {a.source === 'PANEL' && <Badge tone="neutral">Manual</Badge>}
+                        {a.viaRotation && <span className="text-xs text-muted">via rodízio</span>}
                         {a.countsAsAbsence && a.status !== 'NO_SHOW' && <Badge tone="warn">Conta como falta</Badge>}
                       </div>
                       <p className="text-[15px]">{a.serviceName}{can('panel:manage') && <span className="text-muted"> com {a.professionalName}</span>}</p>

@@ -60,6 +60,8 @@ export interface Appointment {
   serviceId: string; serviceName: string; priceCents: number; countsAsAbsence: boolean; source: 'LINK' | 'WHATSAPP' | 'PANEL'
   /** null fora de COMPLETED; paidCents e paymentMethod só vêm quando PAID. */
   paymentStatus: PaymentStatus | null; paidCents: number | null; paymentMethod: PaymentMethod | null
+  /** O cliente não escolheu profissional: o rodízio definiu quem atende. */
+  viaRotation: boolean
 }
 
 export type PaymentStatus = 'PENDING' | 'PAID'
@@ -118,6 +120,7 @@ export type ReminderChannel = 'WHATSAPP' | 'EMAIL'
 export interface ReminderRule { minutesBefore: number; channel: ReminderChannel }
 export interface SlotView { professionalId: string; professionalName: string; startAt: string; localStart: string }
 export interface AvailabilityResponse { available: boolean; exact: SlotView | null; suggestions: SlotView[] }
+/** Sem professionalId o rodízio decide quem atende. */
 export interface HoldRequest { itemId: string; professionalId?: string | null; at: string; name?: string; email?: string; phone?: string }
 export interface HoldResponse { appointmentId: string; professionalId: string; startAt: string; holdExpiresAt: string | null; confirmed: boolean; customerToken: string | null }
 export interface PublicAppointment {
@@ -126,3 +129,23 @@ export interface PublicAppointment {
 }
 export interface ConfirmResponse { token: string; appointment: PublicAppointment }
 export interface RescheduleRequest { at: string; professionalId?: string | null; anyProfessional?: boolean }
+
+// ---- Rodízio e reativação (painel)
+export interface RotationEntry {
+  position: number; professionalId: string; professionalName: string; active: boolean
+  turns: number; entryCredit: number; pendingHolds: number; lastTurnAt: string | null; next: boolean
+}
+
+export type InactiveSort = 'days' | 'spent'
+export interface InactiveQuery { days: number; sort: InactiveSort; includeNeverVisited: boolean; recontactDays?: number; page: number }
+export interface InactiveCustomer {
+  customerId: string; name: string; phone: string; neverVisited: boolean
+  lastVisitAt: string | null; daysSinceLastVisit: number | null; customerSince: string
+  completedVisits: number; totalSpentCents: number; topService: { serviceId: string; serviceName: string } | null
+  lastContactedAt: string | null; lastContactedByName: string | null
+}
+export interface ReactivationContact { id: string; contactedAt: string; contactedBy: string; contactedByName: string; note: string | null }
+export interface ReactivationStatus {
+  customerId: string; optOut: boolean; optOutAt: string | null; optOutByName: string | null
+  contacts: ReactivationContact[]
+}

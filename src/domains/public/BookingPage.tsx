@@ -41,14 +41,14 @@ export function BookingPage() {
       setAutoHolding(true)
       setStep('details')
       try {
-        const h = await publicApi.hold(slug, { itemId: item.id, professionalId: s.professionalId, at: s.localStart }, token)
+        const h = await publicApi.hold(slug, { itemId: item.id, professionalId, at: s.localStart }, token)
         if (h.confirmed && h.customerToken) {
           customerSession.set(slug, h.customerToken)
-          const prof = info.professionals.find((p) => p.id === s.professionalId)
+          const prof = info.professionals.find((p) => p.id === h.professionalId)
           const offer = prof?.offers.find((o) => o.itemId === item.id)
           setConfirmed({
             id: h.appointmentId, status: 'CONFIRMED', startAt: h.startAt, endAt: h.startAt,
-            professionalId: h.professionalId, professionalName: s.professionalName,
+            professionalId: h.professionalId, professionalName: prof?.displayName ?? s.professionalName,
             serviceId: item.id, serviceName: item.name, priceCents: offer?.priceCents ?? item.minPriceCents,
           })
           setStep('done')
@@ -129,7 +129,7 @@ export function BookingPage() {
           <h1 className="mb-3 text-2xl font-extrabold">Com quem?</h1>
           <ul className="flex flex-col gap-2">
             <li>
-              <ChoiceCard title="Qualquer profissional" detail="Mostramos o horário livre mais cedo" onClick={() => { setProfessional(ANY); setSlot(null); setStep('time') }} />
+              <ChoiceCard title="Qualquer profissional" detail="Definimos quem atende na hora de reservar" onClick={() => { setProfessional(ANY); setSlot(null); setStep('time') }} />
             </li>
             {info.professionals.filter((p) => p.offers.some((o) => o.itemId === item.id)).map((p) => {
               const offer = p.offers.find((o) => o.itemId === item.id)!
@@ -156,6 +156,7 @@ export function BookingPage() {
           : <DetailsStep
               item={item}
               slot={slot}
+              professionalId={professionalId}
               onHeld={(h) => { setHold(h); setNotice(null); setStep('code') }}
               onSlotTaken={(message) => { setSlot(null); setNotice(message); setStep('time') }}
             />
@@ -213,9 +214,11 @@ function ChoiceCard({ title, detail, onClick }: { title: string; detail: string;
   )
 }
 
-function DetailsStep({ item, slot, onHeld, onSlotTaken }: {
+function DetailsStep({ item, slot, professionalId, onHeld, onSlotTaken }: {
   item: PublicItem
   slot: SlotView
+  /** null = sem preferência: o nome do slot é só previsão. */
+  professionalId: string | null
   onHeld: (hold: HoldResponse) => void
   onSlotTaken: (message: string) => void
 }) {
@@ -240,7 +243,7 @@ function DetailsStep({ item, slot, onHeld, onSlotTaken }: {
     setFailure(null)
     try {
       onHeld(await publicApi.hold(slug, {
-        itemId: item.id, professionalId: slot.professionalId, at: slot.localStart, name: name.trim(), email: email.trim(), phone,
+        itemId: item.id, professionalId, at: slot.localStart, name: name.trim(), email: email.trim(), phone,
       }))
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) onSlotTaken(error.message)
@@ -254,7 +257,7 @@ function DetailsStep({ item, slot, onHeld, onSlotTaken }: {
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <h1 className="text-2xl font-extrabold">Seus dados</h1>
       <div className="rounded-xl border border-line bg-surface p-4 text-[15px]">
-        <p className="font-bold">{item.name} com {slot.professionalName}</p>
+        <p className="font-bold">{item.name}{professionalId ? ` com ${slot.professionalName}` : ', profissional definido ao reservar'}</p>
         <p>{whenShort(slot.startAt, info.timezone)}</p>
       </div>
       <TextField label="Nome" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} autoComplete="name" />

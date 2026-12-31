@@ -1,38 +1,21 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
-import { Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import type { Appointment, StaffRole } from '../api/types'
-import { RequireAuth } from '../auth/AuthProvider'
 import { AgendaPage } from '../domains/admin/AgendaPage'
 import { CustomersPage } from '../domains/admin/CustomersPage'
 import { FinancePage } from '../domains/admin/FinancePage'
 import { ProfessionalPage } from '../domains/admin/ProfessionalPage'
 import { reaisToCents } from '../lib/format'
 import { periodRange } from '../lib/time'
-import { mockApi, renderApp } from './helpers'
-
-const TENANT = { id: 't1', slug: 'b', name: 'B', timezone: 'America/Sao_Paulo' }
+import { renderStaff as render } from './helpers'
 
 const appointment = (over: Partial<Appointment>): Appointment => ({
   id: 'a1', status: 'CONFIRMED', startAt: '2020-01-10T13:00:00Z', endAt: '2020-01-10T13:30:00Z',
   professionalId: 'p1', professionalName: 'Ana', customerId: 'c1', customerName: 'Bruno', customerPhone: '+5515999990000',
   serviceId: 's1', serviceName: 'Corte', priceCents: 4000, countsAsAbsence: false, source: 'PANEL',
-  paymentStatus: null, paidCents: null, paymentMethod: null, ...over,
+  paymentStatus: null, paidCents: null, paymentMethod: null, viaRotation: false, ...over,
 })
-
-function render(role: StaffRole, page: ReactNode, routes: Parameters<typeof mockApi>[0], path = '/x', pattern = '/x') {
-  localStorage.setItem('agenda.staff.token', 'tok')
-  const calls = mockApi({
-    'GET /api/auth/me': () => ({ body: { userId: 'u1', tenantId: 't1', role, name: 'Zé', email: 'ze@t.com', professionalId: 'p1' } }),
-    'GET /api/tenant': () => ({ body: TENANT }),
-    'GET /api/professionals': () => ({ body: [] }),
-    ...routes,
-  })
-  renderApp(<Routes><Route path={pattern} element={<RequireAuth>{page}</RequireAuth>} /></Routes>, path)
-  return calls
-}
 
 const agenda = (...list: Appointment[]) => ({ 'GET /api/appointments': () => ({ body: list }) })
 const card = (label: string) => screen.getByText(label).parentElement!
@@ -111,6 +94,7 @@ describe('financeiro, ficha e comissão', () => {
     render('OWNER', <CustomersPage />, {
       'GET /api/customers': () => ({ body: [{ id: 'c1', name: 'Bruno', phone: '+5515999990000', absenceCount: 0, absenceLevel: 'NUNCA_FALTA', blocked: false }] }),
       'GET /api/customers/c1/summary': () => ({ body: { customerId: 'c1', completedVisits: 3, paidVisits: 2, pendingConfirmationVisits: 1, noShows: 0, lastVisitAt: '2027-01-12T15:00:00Z', totalSpentCents: 8501, averageTicketCents: 4251, topServices: [{ serviceId: 's1', serviceName: 'Barba', count: 2 }] } }),
+      'GET /api/customers/c1/reactivation': () => ({ body: { customerId: 'c1', optOut: false, optOutAt: null, optOutByName: null, contacts: [] } }),
       'GET /api/customers/c1/appointments': () => ({ body: [appointment({ status: 'COMPLETED', paymentStatus: 'PAID', paidCents: 4200, paymentMethod: 'CASH' })] }),
     })
     await user.click(await screen.findByRole('button', { name: 'Ver ficha' }))

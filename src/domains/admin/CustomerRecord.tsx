@@ -9,6 +9,7 @@ import { ErrorNote, Spinner } from '../../components/ui/feedback'
 import { money } from '../../lib/format'
 import { dateOf, dayMonthYear, timeOf } from '../../lib/time'
 import { PAYMENT_METHODS, STATUS } from './labels'
+import { ReactivationSection } from './ReactivationSection'
 
 export function CustomerRecord({ customer, onClose }: { customer: Customer; onClose: () => void }) {
   const { me, tenant } = useAuth()
@@ -59,6 +60,8 @@ export function CustomerRecord({ customer, onClose }: { customer: Customer; onCl
           )}
         </>
       )}
+
+      <ReactivationSection customerId={customer.id} />
 
       <h3 className="mb-1 mt-4 font-bold">Histórico</h3>
       {history.isPending && <Spinner />}
