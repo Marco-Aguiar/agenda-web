@@ -81,6 +81,14 @@ export interface FinanceReport {
   byProfessional: ProfessionalTotals[]; byMethod: MethodTotals[]
 }
 
+export interface PendingPayment {
+  appointmentId: string; startAt: string; customerId: string; customerName: string; customerPhone: string
+  serviceId: string; serviceName: string; professionalId: string; professionalName: string
+  priceCents: number; daysPending: number
+}
+/** Os totais valem para o filtro inteiro, não só para a página. */
+export interface PendingPaymentPage { items: PendingPayment[]; page: number; size: number; totalCount: number; totalPriceCents: number }
+
 export interface TopService { serviceId: string; serviceName: string; count: number }
 export interface CustomerSummary {
   customerId: string; completedVisits: number; paidVisits: number; pendingConfirmationVisits: number
@@ -148,5 +156,6 @@ export interface InactiveCustomer {
 export interface ReactivationContact { id: string; contactedAt: string; contactedBy: string; contactedByName: string; note: string | null }
 export interface ReactivationStatus {
   customerId: string; optOut: boolean; optOutAt: string | null; optOutByName: string | null
+  lastContactAt: string | null
   contacts: ReactivationContact[]
 }

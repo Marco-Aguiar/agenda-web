@@ -10,6 +10,7 @@ import { money } from '../../lib/format'
 import { periodRange, todayIn } from '../../lib/time'
 import type { Period } from '../../lib/time'
 import { PAYMENT_METHODS } from './labels'
+import { PendingPayments } from './PendingPayments'
 
 export function FinancePage() {
   const { me, tenant } = useAuth()
@@ -19,24 +20,36 @@ export function FinancePage() {
   const [period, setPeriod] = useState<Period | 'custom'>('today')
   const [custom, setCustom] = useState({ from: today, to: today })
   const [professionalId, setProfessionalId] = useState('')
+  const [view, setView] = useState<'received' | 'pending'>('received')
   const { from, to } = period === 'custom' ? custom : periodRange(period, today)
 
   const professionals = useQuery({ queryKey: ['professionals', tenantId], queryFn: professionalApi.list, enabled: can('panel:manage') })
   const report = useQuery({
     queryKey: ['finance', tenantId, from, to, professionalId],
     queryFn: () => financeApi.report(from, to, professionalId || undefined),
-    enabled: !!from && !!to,
+    enabled: view === 'received' && !!from && !!to,
   })
+  // só para o contador na aba: sem filtro, um item basta
+  const pending = useQuery({ queryKey: ['finance', tenantId, 'pending', 'count'], queryFn: () => financeApi.pendingPayments({ size: 1 }) })
+  const pendingCount = pending.data?.totalCount
   const data = report.data
 
   return (
     <>
-      <PageHeader title="Financeiro" subtitle={can('panel:manage') ? 'Só entram pagamentos confirmados.' : 'Seus atendimentos com pagamento confirmado.'} />
-      <Tabs<Period | 'custom'> active={period} onChange={setPeriod} tabs={[
-        { id: 'today', label: 'Hoje' }, { id: 'week', label: 'Esta semana' }, { id: 'month', label: 'Este mês' }, { id: 'custom', label: 'Personalizado' },
+      <PageHeader title="Financeiro" subtitle={
+        view === 'pending' ? 'Atendimentos concluídos que ainda não têm pagamento confirmado.'
+          : can('panel:manage') ? 'Só entram pagamentos confirmados.' : 'Seus atendimentos com pagamento confirmado.'
+      } />
+      <Tabs<'received' | 'pending'> active={view} onChange={setView} tabs={[
+        { id: 'received', label: 'Recebimentos' }, { id: 'pending', label: pendingCount ? `Pendentes (${pendingCount})` : 'Pendentes' },
       ]} />
+      {view === 'received' && (
+        <Tabs<Period | 'custom'> active={period} onChange={setPeriod} tabs={[
+          { id: 'today', label: 'Hoje' }, { id: 'week', label: 'Esta semana' }, { id: 'month', label: 'Este mês' }, { id: 'custom', label: 'Personalizado' },
+        ]} />
+      )}
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        {period === 'custom' && (
+        {view === 'received' && period === 'custom' && (
           <>
             <TextField label="De" type="date" value={custom.from} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} />
             <TextField label="Até" type="date" value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} />
@@ -50,9 +63,10 @@ export function FinancePage() {
         )}
       </div>
 
-      {report.isLoading && <Spinner />}
-      {report.isError && <ErrorNote error={report.error} onRetry={() => report.refetch()} />}
-      {data && (data.paidCount === 0 ? (
+      {view === 'pending' && <PendingPayments professionalId={professionalId} />}
+      {view === 'received' && report.isLoading && <Spinner />}
+      {view === 'received' && report.isError && <ErrorNote error={report.error} onRetry={() => report.refetch()} />}
+      {view === 'received' && data && (data.paidCount === 0 ? (
         <EmptyState title="Nenhum pagamento neste período">Confirme o pagamento dos atendimentos na agenda para eles aparecerem aqui.</EmptyState>
       ) : (
         <>

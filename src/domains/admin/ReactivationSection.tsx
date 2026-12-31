@@ -15,9 +15,9 @@ export function ReactivationSection({ customerId }: { customerId: string }) {
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const query = useQuery({ queryKey: ['customer', me.tenantId, customerId, 'reactivation'], queryFn: () => customerApi.reactivation(customerId) })
-  const release = useMutation({
-    mutationFn: () => customerApi.setOptOut(customerId, false),
-    onSuccess: () => { toast.success('Cliente liberado para contato.'); setConfirming(false) },
+  const change = useMutation({
+    mutationFn: (optOut: boolean) => customerApi.setOptOut(customerId, optOut),
+    onSuccess: (_data, optOut) => { toast.success(optOut ? 'Pronto. Este cliente não será mais chamado.' : 'Cliente liberado para contato.'); setConfirming(false) },
     onError: toast.error,
     onSettled: () => Promise.all(['inactive', 'customer'].map((key) => queryClient.invalidateQueries({ queryKey: [key, me.tenantId] }))),
   })
@@ -38,13 +38,23 @@ export function ReactivationSection({ customerId }: { customerId: string }) {
                 {data.optOutAt && ` (em ${day(data.optOutAt)}${data.optOutByName ? `, por ${data.optOutByName}` : ''})`}.
               </p>
               {can('panel:manage') && (
-                <Button size="sm" variant="secondary" className="mt-2" loading={release.isPending}
-                  onClick={() => (confirming ? release.mutate() : setConfirming(true))}>
+                <Button size="sm" variant="secondary" className="mt-2" loading={change.isPending}
+                  onClick={() => (confirming ? change.mutate(false) : setConfirming(true))}>
                   {confirming ? 'Confirmar liberação' : 'Liberar contato'}
                 </Button>
               )}
             </div>
           )}
+          {!data.optOut && (
+            <div className="mb-2 text-sm">
+              {confirming && !can('panel:manage') && <p className="mb-1 text-muted">Só o dono ou o gerente pode desfazer.</p>}
+              <Button size="sm" variant="secondary" loading={change.isPending}
+                onClick={() => (confirming ? change.mutate(true) : setConfirming(true))}>
+                {confirming ? 'Confirmar: não chamar mais' : 'Não chamar mais'}
+              </Button>
+            </div>
+          )}
+          {data.lastContactAt && <p className="mt-1 text-sm">Último contato em {day(data.lastContactAt)}</p>}
           {data.contacts.length === 0 ? (
             <p className="text-sm text-muted">Nenhum contato registrado.</p>
           ) : (

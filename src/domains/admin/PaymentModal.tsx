@@ -8,7 +8,7 @@ import { SelectField, TextField } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/Toast'
 import { centsToReais, reaisToCents } from '../../lib/format'
-import { timeOf } from '../../lib/time'
+import { whenShort } from '../../lib/time'
 import { PAYMENT_METHODS } from './labels'
 
 type Choice = { kind: 'pay'; payment: PaymentInput } | { kind: 'later' } | { kind: 'noShow' }
@@ -17,7 +17,9 @@ type Choice = { kind: 'pay'; payment: PaymentInput } | { kind: 'later' } | { kin
  * Serve aos três momentos, decididos pelo estado do agendamento: concluir (confirmado),
  * confirmar pagamento (concluído pendente) e corrigir (já pago).
  */
-export function PaymentModal({ appointment: a, onClose }: { appointment: Appointment; onClose: () => void }) {
+type Payable = Pick<Appointment, 'id' | 'status' | 'startAt' | 'customerName' | 'serviceName' | 'priceCents' | 'paymentStatus' | 'paidCents' | 'paymentMethod'>
+
+export function PaymentModal({ appointment: a, onClose }: { appointment: Payable; onClose: () => void }) {
   const { me, tenant } = useAuth()
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -73,7 +75,7 @@ export function PaymentModal({ appointment: a, onClose }: { appointment: Appoint
     >
       <form id="payment" className="flex flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); pay() }}>
         <p className="text-[15px] text-muted">
-          {a.customerName}, {a.serviceName} às {timeOf(a.startAt, tenant.timezone)}.
+          {a.customerName}, {a.serviceName}, {whenShort(a.startAt, tenant.timezone)}.
           {concluding && ' O cliente veio? Informe quanto pagou ou marque falta.'}
         </p>
         <TextField label="Valor pago (R$)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} error={errors.amount} />

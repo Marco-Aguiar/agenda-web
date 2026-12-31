@@ -3,7 +3,7 @@ import { UNAUTHORIZED } from './session'
 import type {
   Appointment, AppNotification, AuthResponse, BusinessHour, CatalogItem, CreateManagerRequest,
   CreateManualAppointmentRequest, CreateOwnProfessionalRequest, CreateProfessionalRequest, Customer,
-  CustomerSummary, ExceptionRequest, FinanceReport, InactiveCustomer, InactiveQuery, ReactivationContact, ReactivationStatus, RotationEntry, Manager, PaymentInput, MeResponse, Offer, Professional, ReminderRule,
+  CustomerSummary, ExceptionRequest, FinanceReport, InactiveCustomer, InactiveQuery, ReactivationContact, ReactivationStatus, RotationEntry, Manager, PaymentInput, MeResponse, Offer, PendingPaymentPage, Professional, ReminderRule,
   RescheduleManualAppointmentRequest, ScheduleException, SignupRequest, Tenant,
   UpdateProfessionalRequest, UpdateTenantRequest, WorkWindow,
 } from './types'
@@ -115,6 +115,8 @@ export const customerApi = {
 }
 
 export const financeApi = {
+  pendingPayments: ({ page = 0, size = 20, professionalId }: { page?: number; size?: number; professionalId?: string }) =>
+    staff<PendingPaymentPage>(`/api/finance/pending-payments?page=${page}&size=${size}${professionalId ? `&professionalId=${professionalId}` : ''}`),
   report: (from: string, to: string, professionalId?: string) =>
     staff<FinanceReport>(`/api/finance/report?from=${from}&to=${to}${professionalId ? `&professionalId=${professionalId}` : ''}`),
 }
