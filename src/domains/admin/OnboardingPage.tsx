@@ -58,8 +58,6 @@ export function OnboardingPage() {
         subtitle="Configure seu estabelecimento para começar a receber agendamentos."
       />
 
-      <PublicLinkCard />
-
       <div className="mb-5 rounded-xl border border-line bg-surface p-4">
         <div className="mb-2 flex items-center justify-between gap-3">
           <p className="font-semibold">Progresso da configuração</p>
@@ -117,6 +115,9 @@ export function OnboardingPage() {
           </li>
           )
         })}
+        <li>
+          <PublicLinkCard title={`${STEPS.length + 1}. Desbloqueie e divulgue o seu link`} />
+        </li>
       </ol>
 
       <p className="mt-6 text-sm text-muted">
