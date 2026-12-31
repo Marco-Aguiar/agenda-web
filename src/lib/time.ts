@@ -75,11 +75,6 @@ export function clockToMinutes(clock: string): number | null {
   return h * 60 + min
 }
 
-/** Junta data e hora no formato que a API espera em `at`. */
-export function localDateTime(date: string, clock: string): string {
-  return `${date}T${clock}`
-}
-
 /** Quantos minutos antes do fim de um instante ISO (para contagem regressiva). */
 export function secondsUntil(iso: string, now: Date = new Date()): number {
   return Math.max(0, Math.floor((new Date(iso).getTime() - now.getTime()) / 1000))
@@ -87,22 +82,6 @@ export function secondsUntil(iso: string, now: Date = new Date()): number {
 
 export function countdown(totalSeconds: number): string {
   return `${pad(Math.floor(totalSeconds / 60))}:${pad(totalSeconds % 60)}`
-}
-
-/** Soma minutos a uma hora local AAAA-MM-DDTHH:mm (sem depender de fuso). */
-export function addMinutesLocal(local: string, minutes: number): string {
-  const [date, clock] = local.split('T')
-  const [y, mo, d] = date.split('-').map(Number)
-  const [h, mi] = clock.split(':').map(Number)
-  const t = new Date(Date.UTC(y, mo - 1, d, h, mi + minutes))
-  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}T${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`
-}
-
-/** Opções de horário de abertura a fechamento, de 30 em 30 minutos. */
-export function timeOptions(openMin: number, closeMin: number, step = 30): string[] {
-  const out: string[] = []
-  for (let m = openMin; m + step <= closeMin; m += step) out.push(minutesToClock(m))
-  return out
 }
 
 /** Converte data+hora local do estabelecimento para instante ISO (UTC) que a API espera em startAt. */

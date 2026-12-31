@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addDays, addMinutesLocal, timeOptions, clockToMinutes, countdown, dateLong, dateOf, localDateTime, minutesToClock, timeOf, todayIn, weekdayOf, whenShort,
+  addDays, clockToMinutes, countdown, dateLong, dateOf, minutesToClock, timeOf, todayIn, weekdayOf, whenShort,
 } from './time'
 import { centsToReais, formatPhone, isEmail, maskPhone, money, reaisToCents, whatsappLink } from './format'
 import { isHexColor, readableOn } from './color'
@@ -41,21 +41,6 @@ describe('time', () => {
     expect(clockToMinutes('9:05')).toBe(545)
     expect(clockToMinutes('24:00')).toBeNull()
     expect(clockToMinutes('abc')).toBeNull()
-  })
-
-  it('monta o formato da API', () => {
-    expect(localDateTime('2027-01-12', '10:00')).toBe('2027-01-12T10:00')
-  })
-
-  it('soma minutos a uma hora local', () => {
-    expect(addMinutesLocal('2027-01-12T10:30', 1)).toBe('2027-01-12T10:31')
-    expect(addMinutesLocal('2027-01-12T23:59', 2)).toBe('2027-01-13T00:01')
-    expect(addMinutesLocal('2026-12-31T23:30', 60)).toBe('2027-01-01T00:30')
-  })
-
-  it('opções de horário', () => {
-    expect(timeOptions(540, 720)).toEqual(['09:00', '09:30', '10:00', '10:30', '11:00', '11:30'])
-    expect(timeOptions(540, 560)).toEqual([])
   })
 
   it('contagem regressiva', () => {

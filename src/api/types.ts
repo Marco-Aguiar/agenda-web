@@ -37,6 +37,9 @@ export type UpdateTenantRequest = Partial<{
 /** weekday: 0 = domingo ... 6 = sábado. Horários em minutos desde 00:00. */
 export interface BusinessHour { weekday: number; openMin: number; closeMin: number }
 
+export type ReadinessCode = 'SERVICES' | 'PROFESSIONALS' | 'PROFESSIONAL_SETUP' | 'BUSINESS_HOURS' | 'WHATSAPP'
+export interface Readiness { ready: boolean; missing: ReadinessCode[] }
+
 export type ItemKind = 'SERVICE' | 'COMBO'
 export interface ComboPart { serviceId: string; name: string }
 export interface CatalogItem { id: string; name: string; kind: ItemKind; active: boolean; parts: ComboPart[] }
@@ -127,12 +130,17 @@ export interface PublicInfo {
   address: string | null; phone: string | null; timezone: string; hours: BusinessHour[]
   items: PublicItem[]; professionals: PublicProfessional[]
   minCancelNoticeMin: number
+  /** false: o estabelecimento ainda não pode receber agendamentos pelo link. */
+  bookingEnabled: boolean
 }
 
 export type ReminderChannel = 'WHATSAPP' | 'EMAIL'
 export interface ReminderRule { minutesBefore: number; channel: ReminderChannel }
-export interface SlotView { professionalId: string; professionalName: string; startAt: string; localStart: string }
-export interface AvailabilityResponse { available: boolean; exact: SlotView | null; suggestions: SlotView[] }
+export type SlotStatus = 'FREE' | 'BOOKED' | 'PENDING' | 'UNAVAILABLE'
+export interface CalendarSlot { time: string; startAt: string; status: SlotStatus }
+export interface CalendarResponse { timezone: string; from: string; days: { date: string; slots: CalendarSlot[] }[] }
+/** Horário escolhido pelo cliente; localStart é o formato que a API espera em `at`. */
+export interface PickedSlot { startAt: string; localStart: string }
 /** Sem professionalId o rodízio decide quem atende. */
 export interface HoldRequest extends Partial<ConsentChoice> { itemId: string; professionalId?: string | null; at: string; name?: string; email?: string; phone?: string }
 export interface HoldResponse { appointmentId: string; professionalId: string; startAt: string; holdExpiresAt: string | null; confirmed: boolean }

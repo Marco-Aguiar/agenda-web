@@ -1,6 +1,6 @@
 import { request } from './client'
 import type {
-  AvailabilityResponse, ConfirmResponse, ConsentChoice, CustomerIdentity, LegalInfo, HoldRequest, HoldResponse, PublicAppointment, PublicInfo, RescheduleRequest,
+  CalendarResponse, ConfirmResponse, ConsentChoice, CustomerIdentity, LegalInfo, HoldRequest, HoldResponse, PublicAppointment, PublicInfo, RescheduleRequest,
 } from './types'
 
 const base = (slug: string) => `/api/public/${encodeURIComponent(slug)}`
@@ -8,9 +8,9 @@ const base = (slug: string) => `/api/public/${encodeURIComponent(slug)}`
 export const publicApi = {
   info: (slug: string) => request<PublicInfo>(base(slug)),
 
-  availability: (slug: string, itemId: string, professionalId: string | null, at: string) =>
-    request<AvailabilityResponse>(
-      `${base(slug)}/availability?itemId=${itemId}${professionalId ? `&professionalId=${professionalId}` : ''}&at=${encodeURIComponent(at)}`,
+  calendar: (slug: string, itemId: string, professionalId: string | null, from: string, days: number) =>
+    request<CalendarResponse>(
+      `${base(slug)}/availability/calendar?itemId=${itemId}${professionalId ? `&professionalId=${professionalId}` : ''}&from=${from}&days=${days}`,
     ),
 
   hold: (slug: string, body: HoldRequest) => request<HoldResponse>(`${base(slug)}/appointments`, { method: 'POST', body }),

@@ -1,19 +1,19 @@
 import clsx from 'clsx'
-import { ArrowLeft, CheckCircle2, ChevronRight, Timer } from 'lucide-react'
+import { ArrowLeft, CalendarOff, CheckCircle2, ChevronRight, Timer } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { publicApi } from '../../api/public'
-import type { ConsentChoice, HoldResponse, PublicAppointment, PublicItem, PublicProfessional, SlotView } from '../../api/types'
+import type { ConsentChoice, HoldResponse, PublicAppointment, PublicItem, PublicProfessional, PickedSlot } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { CheckField, TextField } from '../../components/ui/Field'
 import { ErrorNote, Spinner } from '../../components/ui/feedback'
 import { useLegal } from '../legal/LegalDocs'
 import { isEmail, maskPhone, money } from '../../lib/format'
 import { countdown, secondsUntil, whenShort } from '../../lib/time'
-import { SlotPicker } from './SlotPicker'
+import { AvailabilityCalendar } from './AvailabilityCalendar'
 import { usePublic } from './PublicShell'
 import { useCustomer } from './useCustomer'
 
@@ -27,7 +27,7 @@ export function BookingPage() {
   const [step, setStep] = useState<Step>('service')
   const [item, setItem] = useState<PublicItem | null>(null)
   const [professional, setProfessional] = useState<PublicProfessional | typeof ANY | null>(null)
-  const [slot, setSlot] = useState<SlotView | null>(null)
+  const [slot, setSlot] = useState<PickedSlot | null>(null)
   const [hold, setHold] = useState<HoldResponse | null>(null)
   /** O que o cliente marcou no formulário: vai de novo na confirmação, que é quando o consentimento é gravado. */
   const [consents, setConsents] = useState<ConsentChoice | null>(null)
@@ -45,21 +45,26 @@ export function BookingPage() {
     void queryClient.invalidateQueries({ queryKey: ['customer-me', slug] })
   }
 
+  /** 409 também é a resposta do link travado: pergunta de novo se ele segue liberado. */
+  function recheckPublication() {
+    void queryClient.invalidateQueries({ queryKey: ['public', slug] })
+  }
+
   /** Cliente já identificado: a API devolve a reserva confirmada, sem código. */
-  function finishConfirmed(h: HoldResponse, s: SlotView) {
+  function finishConfirmed(h: HoldResponse) {
     if (!item) return
     const prof = info.professionals.find((p) => p.id === h.professionalId)
     const offer = prof?.offers.find((o) => o.itemId === item.id)
     setConfirmed({
       id: h.appointmentId, status: 'CONFIRMED', startAt: h.startAt, endAt: h.startAt,
-      professionalId: h.professionalId, professionalName: prof?.displayName ?? s.professionalName,
+      professionalId: h.professionalId, professionalName: prof?.displayName ?? '',
       serviceId: item.id, serviceName: item.name, priceCents: offer?.priceCents ?? item.minPriceCents,
     })
     refreshCustomer()
     setStep('done')
   }
 
-  async function handleSlotPick(s: SlotView) {
+  async function handleSlotPick(s: PickedSlot) {
     setSlot(s)
     setNotice(null)
     if (customer.data && item) {
@@ -67,10 +72,11 @@ export function BookingPage() {
       setStep('details')
       try {
         const h = await publicApi.hold(slug, { itemId: item.id, professionalId, at: s.localStart })
-        if (h.confirmed) finishConfirmed(h, s)
+        if (h.confirmed) finishConfirmed(h)
         else refreshCustomer()
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
+          recheckPublication()
           setNotice('Horário não está mais disponível. Escolha outro.')
           setStep('time')
         } else {
@@ -89,6 +95,18 @@ export function BookingPage() {
 
   const professionalId = professional && professional !== ANY ? professional.id : null
   const back: Partial<Record<Step, Step>> = { professional: 'service', time: 'professional', details: 'time' }
+
+  if (!info.bookingEnabled && step !== 'done') {
+    return (
+      <div className="rounded-2xl border border-dashed border-line bg-surface p-6 text-center">
+        <CalendarOff className="mx-auto mb-3 size-10 text-muted" aria-hidden />
+        <h1 className="text-2xl font-extrabold">Agendamento online ainda não liberado</h1>
+        <p className="mt-2 text-muted">{info.name} está terminando de configurar a agenda.{info.phone ? ` Para marcar um horário, ligue para ${info.phone}.` : ''}</p>
+        {customer.data && <p className="mt-4"><Link to={`/b/${slug}/meus-agendamentos`} className="font-semibold underline">Ver meus agendamentos</Link></p>}
+        <p className="mt-4 text-sm text-muted"><a href={`/b/${slug}/termos`} target="_blank" rel="noreferrer" className="underline">Termos de uso e privacidade</a></p>
+      </div>
+    )
+  }
 
   if (info.items.length === 0) {
     return (
@@ -161,7 +179,7 @@ export function BookingPage() {
       {step === 'time' && item && (
         <section>
           <h1 className="mb-3 text-2xl font-extrabold">Quando?</h1>
-          <SlotPicker itemId={item.id} professionalId={professionalId} onPick={handleSlotPick} />
+          <AvailabilityCalendar itemId={item.id} professionalId={professionalId} onPick={handleSlotPick} />
         </section>
       )}
 
@@ -172,15 +190,16 @@ export function BookingPage() {
               item={item}
               slot={slot}
               professionalId={professionalId}
+              professionalName={professional && professional !== ANY ? professional.displayName : ''}
               onHeld={(h, chosen) => {
             setNotice(null)
             // com o cookie do cliente, até a reserva pelo formulário já volta confirmada
-            if (h.confirmed) return finishConfirmed(h, slot)
+            if (h.confirmed) return finishConfirmed(h)
             setConsents(chosen)
             setHold(h)
             setStep('code')
           }}
-              onSlotTaken={(message) => { setSlot(null); setNotice(message); setStep('time') }}
+              onSlotTaken={(message) => { recheckPublication(); setSlot(null); setNotice(message); setStep('time') }}
             />
       )}
 
@@ -188,6 +207,7 @@ export function BookingPage() {
         <CodeStep
           hold={hold}
           consents={consents}
+          onBlocked={recheckPublication}
           onConfirmed={(appointment) => { refreshCustomer(); setConfirmed(appointment); setStep('done') }}
           onExpired={() => { setHold(null); setSlot(null); setNotice('A reserva expirou. Escolha o horário de novo.'); setStep('time') }}
         />
@@ -239,11 +259,12 @@ function ChoiceCard({ title, detail, onClick }: { title: string; detail: string;
   )
 }
 
-function DetailsStep({ item, slot, professionalId, onHeld, onSlotTaken }: {
+function DetailsStep({ item, slot, professionalId, professionalName, onHeld, onSlotTaken }: {
   item: PublicItem
-  slot: SlotView
-  /** null = sem preferência: o nome do slot é só previsão. */
+  slot: PickedSlot
+  /** null = sem preferência: o rodízio decide na reserva. */
   professionalId: string | null
+  professionalName: string
   onHeld: (hold: HoldResponse, consents: ConsentChoice) => void
   onSlotTaken: (message: string) => void
 }) {
@@ -288,7 +309,7 @@ function DetailsStep({ item, slot, professionalId, onHeld, onSlotTaken }: {
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <h1 className="text-2xl font-extrabold">Seus dados</h1>
       <div className="rounded-xl border border-line bg-surface p-4 text-[15px]">
-        <p className="font-bold">{item.name}{professionalId ? ` com ${slot.professionalName}` : ', profissional definido ao reservar'}</p>
+        <p className="font-bold">{item.name}{professionalId ? ` com ${professionalName}` : ', profissional definido ao reservar'}</p>
         <p>{whenShort(slot.startAt, info.timezone)}</p>
       </div>
       <TextField label="Nome" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} autoComplete="name" />
@@ -321,11 +342,12 @@ function DetailsStep({ item, slot, professionalId, onHeld, onSlotTaken }: {
   )
 }
 
-function CodeStep({ hold, consents, onConfirmed, onExpired }: {
+function CodeStep({ hold, consents, onConfirmed, onExpired, onBlocked }: {
   hold: HoldResponse
   consents: ConsentChoice
   onConfirmed: (appointment: PublicAppointment) => void
   onExpired: () => void
+  onBlocked: () => void
 }) {
   const { slug } = usePublic()
   const [remaining, setRemaining] = useState(() => secondsUntil(hold.holdExpiresAt!))
@@ -357,7 +379,10 @@ function CodeStep({ hold, consents, onConfirmed, onExpired }: {
       onConfirmed(result.appointment)
     } catch (error) {
       if (error instanceof ApiError && error.status === 410) onExpired()
-      else setFailure(error)
+      else {
+        if (error instanceof ApiError && error.status === 409) onBlocked()
+        setFailure(error)
+      }
     } finally {
       setSubmitting(false)
     }

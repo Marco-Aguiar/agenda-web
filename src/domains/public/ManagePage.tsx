@@ -5,7 +5,7 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { publicApi } from '../../api/public'
-import type { PublicAppointment, SlotView } from '../../api/types'
+import type { PublicAppointment, PickedSlot } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { TextField } from '../../components/ui/Field'
@@ -13,14 +13,14 @@ import { Modal } from '../../components/ui/Modal'
 import { EmptyState, ErrorNote, Skeleton, Spinner } from '../../components/ui/feedback'
 import { useToast } from '../../components/ui/Toast'
 import { maskPhone, money } from '../../lib/format'
-import { whenShort } from '../../lib/time'
-import { SlotPicker } from './SlotPicker'
+import { addDays, todayIn, whenShort, zonedLocalToInstant } from '../../lib/time'
+import { AvailabilityCalendar } from './AvailabilityCalendar'
 import { usePublic } from './PublicShell'
 import { useCustomer } from './useCustomer'
 
 /** Área do cliente: ver, cancelar e remarcar. Para entrar, o cliente confirma o celular com um código. */
 export function ManagePage() {
-  const { slug } = usePublic()
+  const { slug, info } = usePublic()
   const toast = useToast()
   const queryClient = useQueryClient()
   const customer = useCustomer(slug)
@@ -54,7 +54,9 @@ export function ManagePage() {
       {customer.isPending ? <MyAppointmentsSkeleton />
         : customer.isError ? <ErrorNote error={customer.error} onRetry={() => customer.refetch()} />
         : customer.data ? <List onExpired={forget} onLogout={logout} />
-        : <Access onIdentified={identified} />}
+        : info.bookingEnabled ? <Access onIdentified={identified} />
+        // travado: a API não envia código novo, então não há formulário a mostrar
+        : <p className="rounded-2xl border border-line bg-surface p-4 text-[15px]">O agendamento online ainda não foi liberado, por isso não é possível enviar um código agora.{info.phone ? ` Fale com o estabelecimento: ${info.phone}.` : ''}</p>}
     </div>
   )
 }
@@ -160,16 +162,17 @@ function List({ onExpired, onLogout }: { onExpired: () => void; onLogout: () => 
     }
   }
 
-  async function reschedule(appointment: PublicAppointment, slot: SlotView) {
+  async function reschedule(appointment: PublicAppointment, slot: PickedSlot) {
     setBusy(true)
     try {
-      await publicApi.reschedule(slug, appointment.id, { at: slot.localStart, professionalId: slot.professionalId })
+      await publicApi.reschedule(slug, appointment.id, { at: slot.localStart, professionalId: appointment.professionalId })
       toast.success('Agendamento remarcado.')
       setToReschedule(null)
       await queryClient.invalidateQueries({ queryKey: key })
     } catch (e) {
       fail(e)
       toast.error(e)
+      void queryClient.invalidateQueries({ queryKey: ['calendar', slug] })
     } finally {
       setBusy(false)
     }
@@ -181,7 +184,7 @@ function List({ onExpired, onLogout }: { onExpired: () => void; onLogout: () => 
   return (
     <>
       {query.data.length === 0 ? (
-        <EmptyState title="Você não tem agendamentos" action={<Link to={`/b/${slug}`} className="inline-flex h-11 items-center rounded-lg bg-brand px-4 font-semibold text-on-brand">Agendar agora</Link>}>
+        <EmptyState title="Você não tem agendamentos" action={info.bookingEnabled ? <Link to={`/b/${slug}`} className="inline-flex h-11 items-center rounded-lg bg-brand px-4 font-semibold text-on-brand">Agendar agora</Link> : undefined}>
           Quando você agendar, ele aparece aqui.
         </EmptyState>
       ) : (
@@ -219,12 +222,35 @@ function List({ onExpired, onLogout }: { onExpired: () => void; onLogout: () => 
         {toReschedule && (
           <div className="flex flex-col gap-4">
             <p className="text-[15px] text-muted">Agora: {toReschedule.serviceName}, {whenShort(toReschedule.startAt, info.timezone)} com {toReschedule.professionalName}. Escolha o novo horário.</p>
-            <SlotPicker itemId={toReschedule.serviceId} professionalId={toReschedule.professionalId} onPick={(s) => reschedule(toReschedule, s)} />
+            {info.bookingEnabled
+              ? <AvailabilityCalendar itemId={toReschedule.serviceId} professionalId={toReschedule.professionalId} onPick={(s) => reschedule(toReschedule, s)} />
+              : <ManualTime busy={busy} onPick={(s) => reschedule(toReschedule, s)} />}
             {busy && <Spinner label="Remarcando" />}
           </div>
         )}
       </Modal>
     </>
+  )
+}
+
+/** Link travado: o calendário não responde, mas a API ainda aceita remarcar e valida o horário no envio. */
+function ManualTime({ busy, onPick }: { busy: boolean; onPick: (slot: PickedSlot) => void }) {
+  const { info } = usePublic()
+  const today = todayIn(info.timezone)
+  const [date, setDate] = useState('')
+  const [time, setTime] = useState('')
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (date && time) onPick({ startAt: zonedLocalToInstant(date, time, info.timezone), localStart: `${date}T${time}` })
+      }}
+    >
+      <TextField label="Novo dia" type="date" min={today} max={addDays(today, 30)} value={date} onChange={(e) => setDate(e.target.value)} />
+      <TextField label="Novo horário" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+      <Button type="submit" loading={busy} disabled={!date || !time}>Remarcar para este horário</Button>
+    </form>
   )
 }
 

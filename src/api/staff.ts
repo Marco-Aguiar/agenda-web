@@ -4,7 +4,7 @@ import type {
   AnonymizeResponse, Appointment, AppNotification, AuthResponse, CustomerConsents, LegalAcceptance, BusinessHour, CatalogItem, CreateManagerRequest,
   CreateManualAppointmentRequest, CreateOwnProfessionalRequest, CreateProfessionalRequest, Customer,
   CustomerSummary, ExceptionRequest, FinanceReport, InactiveCustomer, InactiveQuery, ReactivationContact, ReactivationStatus, RotationEntry, Manager, PaymentInput, MeResponse, Offer, PendingPaymentPage, Professional, ReminderRule,
-  RescheduleManualAppointmentRequest, ScheduleException, SignupRequest, Tenant,
+  Readiness, RescheduleManualAppointmentRequest, ScheduleException, SignupRequest, Tenant,
   UpdateProfessionalRequest, UpdateTenantRequest, WorkWindow,
 } from './types'
 
@@ -50,6 +50,7 @@ export const legalApi = {
 
 export const tenantApi = {
   get: () => staff<Tenant>('/api/tenant'),
+  readiness: () => staff<Readiness>('/api/tenant/readiness'),
   update: (body: UpdateTenantRequest) => staff<Tenant>('/api/tenant', 'PUT', body),
   hours: () => staff<BusinessHour[]>('/api/tenant/business-hours'),
   saveHours: (hours: BusinessHour[]) => staff<BusinessHour[]>('/api/tenant/business-hours', 'PUT', hours),

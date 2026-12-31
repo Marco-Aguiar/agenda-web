@@ -109,10 +109,10 @@ describe('termos do dono', () => {
 })
 
 describe('consentimento no link público', () => {
-  const SLOT = { professionalId: 'p1', professionalName: 'João', startAt: '2030-01-15T13:30:00Z', localStart: '2030-01-15T10:30' }
+  const SLOT = { startAt: '2030-01-15T13:30:00Z' }
   const INFO = {
     name: 'Barbearia', slug: 'b', logoUrl: null, primaryColor: null, secondaryColor: null, address: null, phone: null,
-    timezone: 'America/Sao_Paulo', hours: [], items: [{ id: 'i1', name: 'Corte', kind: 'SERVICE', parts: [], minPriceCents: 4000 }],
+    timezone: 'America/Sao_Paulo', hours: [], bookingEnabled: true, items: [{ id: 'i1', name: 'Corte', kind: 'SERVICE', parts: [], minPriceCents: 4000 }],
     professionals: [{ id: 'p1', displayName: 'João', offers: [{ itemId: 'i1', durationMin: 30, priceCents: 4000 }] }],
   }
 
@@ -120,15 +120,14 @@ describe('consentimento no link público', () => {
     const user = userEvent.setup()
     const calls = mockApi({
       'GET /api/public/b': () => ({ body: INFO }),
-      'GET /api/public/b/availability': () => ({ body: { available: true, exact: SLOT, suggestions: [] } }),
+      'GET /api/public/b/availability/calendar': () => ({ body: { timezone: 'America/Sao_Paulo', from: '2030-01-15', days: [{ date: '2030-01-15', slots: [{ time: '10:30', startAt: SLOT.startAt, status: 'FREE' }] }] } }),
       'POST /api/public/b/appointments': () => ({ status: 201, body: { appointmentId: 'a1', professionalId: 'p1', startAt: SLOT.startAt, holdExpiresAt: new Date(Date.now() + 600_000).toISOString(), confirmed: false } }),
       'POST /api/public/b/appointments/a1/confirm': () => ({ body: { appointment: { id: 'a1', status: 'CONFIRMED', startAt: SLOT.startAt, endAt: SLOT.startAt, professionalId: 'p1', professionalName: 'João', serviceId: 'i1', serviceName: 'Corte', priceCents: 4000 } } }),
     })
     renderApp(<Routes><Route path="/b/:slug" element={<PublicShell />}><Route index element={<BookingPage />} /></Route></Routes>, '/b/b')
     await user.click(await screen.findByRole('button', { name: /Corte/ }))
     await user.click(await screen.findByRole('button', { name: /Qualquer profissional/ }))
-    await user.click(await screen.findByRole('button', { name: 'Ver horário' }))
-    await user.click(await screen.findByRole('button', { name: 'Escolher este horário' }))
+    await user.click(await screen.findByRole('button', { name: '10:30, livre' }))
 
     const transactional = await screen.findByLabelText('Concordo em receber mensagens sobre o meu agendamento')
     const marketing = screen.getByLabelText('Aceito que este estabelecimento entre em contato')

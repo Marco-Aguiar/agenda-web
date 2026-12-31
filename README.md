@@ -7,7 +7,7 @@ Pensado primeiro para o celular, que é onde o cliente agenda e onde o barbeiro 
 ## O que tem
 
 **Link público do estabelecimento** (`/b/<slug>`), com as cores e a logo de cada um:
-escolher serviço, profissional (ou "qualquer"), dia e hora; ver se está livre ou os próximos horários;
+escolher serviço, profissional (ou "qualquer") e um horário livre no calendário (só quando o link está liberado);
 reservar por 10 minutos, digitar o código recebido por WhatsApp e confirmar.
 Em `/b/<slug>/meus-agendamentos` o cliente confirma o celular por código e vê, cancela ou remarca.
 
@@ -78,7 +78,7 @@ src/
 ## Como funciona
 
 - **Fuso horário:** todas as datas aparecem no fuso do estabelecimento (`America/Sao_Paulo` por padrão), não no do aparelho.
-  A busca de horário envia `AAAA-MM-DDTHH:mm` local, e o backend converte.
+  A reserva envia `AAAA-MM-DDTHH:mm` local, e o backend converte.
 - **Sessão:** cookie `HttpOnly` gravado pela API (equipe: 12 h; cliente do link público: 2 h, um por estabelecimento).
   O front não lê nem guarda token: pergunta quem está logado em `/api/auth/me` e `/api/public/{slug}/me`, e sai pelas rotas `logout`.
   Se o servidor responder 401, volta para o login (ou para o pedido de celular). Contrato: `docs/contrato-sessao-cookie.md` no agenda-api.

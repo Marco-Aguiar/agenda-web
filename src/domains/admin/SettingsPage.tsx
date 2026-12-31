@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { tenantApi } from '../../api/staff'
@@ -13,6 +12,7 @@ import { useToast } from '../../components/ui/Toast'
 
 import { maskPhone } from '../../lib/format'
 import { type DayRange, validateRanges } from '../../lib/ranges'
+import { PublicLinkCard } from './PublicLinkCard'
 import { WeeklyRangesEditor } from './WeeklyRangesEditor'
 
 export function SettingsPage() {
@@ -26,7 +26,6 @@ export function SettingsPage() {
     whatsappPhoneId: tenant.whatsappPhoneId ?? '', minCancelNoticeMin: String(tenant.minCancelNoticeMin), autoCompleteHours: String(tenant.autoCompleteHours),
   })
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
-  const publicUrl = `${window.location.origin}/b/${tenant.slug}`
 
   const save = useMutation({
     mutationFn: () => tenantApi.update({
@@ -34,7 +33,7 @@ export function SettingsPage() {
       whatsappPhoneId: form.whatsappPhoneId.trim(),
       minCancelNoticeMin: Number(form.minCancelNoticeMin), autoCompleteHours: Number(form.autoCompleteHours),
     }),
-    onSuccess: () => { toast.success('Ajustes salvos.'); queryClient.invalidateQueries({ queryKey: ['tenant'] }) },
+    onSuccess: () => { toast.success('Ajustes salvos.'); queryClient.invalidateQueries({ queryKey: ['tenant'] }); queryClient.invalidateQueries({ queryKey: ['readiness'] }) },
     onError: toast.error,
   })
 
@@ -43,38 +42,11 @@ export function SettingsPage() {
     save.mutate()
   }
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(publicUrl)
-      toast.success('Link copiado.')
-    } catch {
-      toast.error(new Error('Não foi possível copiar. Selecione o link e copie manualmente.'))
-    }
-  }
-
   return (
     <>
       <PageHeader title="Ajustes" subtitle="Dados do estabelecimento, cores, regras e horário de funcionamento." />
 
-      <section className="mb-8 overflow-hidden rounded-2xl bg-brand text-on-brand shadow-lg">
-        <div className="h-1 bg-accent" aria-hidden />
-        <div className="p-5 sm:p-6">
-          <h2 className="text-lg font-semibold">Link de agendamento</h2>
-          <p className="mt-1 mb-4 text-sm opacity-60">Divulgue no Instagram, no WhatsApp e na entrada da loja.</p>
-          <p className="mb-4 break-all rounded-xl bg-white/[0.08] px-4 py-3 font-mono text-sm ring-1 ring-white/10">{publicUrl}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="accent" icon={<Copy className="size-4" aria-hidden />} onClick={copy}>Copiar link</Button>
-            <a
-              href={publicUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-white/[0.08] px-4 text-sm font-semibold text-on-brand ring-1 ring-white/10 transition-colors duration-150 hover:bg-white/[0.15]"
-            >
-              <ExternalLink className="size-4" aria-hidden /> Abrir
-            </a>
-          </div>
-        </div>
-      </section>
+      <PublicLinkCard />
 
       <fieldset disabled={!can('tenant:write')} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
       <form onSubmit={submit} className="mb-8 flex max-w-xl flex-col gap-4">
@@ -180,7 +152,7 @@ function BusinessHours() {
 
   const save = useMutation({
     mutationFn: () => tenantApi.saveHours(value.map((r) => ({ weekday: r.weekday, openMin: r.startMin, closeMin: r.endMin }))),
-    onSuccess: () => { toast.success('Horário de funcionamento salvo.'); queryClient.invalidateQueries({ queryKey: ['business-hours', tenantId] }) },
+    onSuccess: () => { toast.success('Horário de funcionamento salvo.'); queryClient.invalidateQueries({ queryKey: ['business-hours', tenantId] }); queryClient.invalidateQueries({ queryKey: ['readiness'] }) },
     onError: toast.error,
   })
 
