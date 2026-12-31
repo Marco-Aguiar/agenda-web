@@ -1,6 +1,6 @@
 import { request } from './client'
 import type {
-  AvailabilityResponse, ConfirmResponse, CustomerIdentity, HoldRequest, HoldResponse, PublicAppointment, PublicInfo, RescheduleRequest,
+  AvailabilityResponse, ConfirmResponse, ConsentChoice, CustomerIdentity, LegalInfo, HoldRequest, HoldResponse, PublicAppointment, PublicInfo, RescheduleRequest,
 } from './types'
 
 const base = (slug: string) => `/api/public/${encodeURIComponent(slug)}`
@@ -15,8 +15,11 @@ export const publicApi = {
 
   hold: (slug: string, body: HoldRequest) => request<HoldResponse>(`${base(slug)}/appointments`, { method: 'POST', body }),
 
-  confirm: (slug: string, appointmentId: string, code: string) =>
-    request<ConfirmResponse>(`${base(slug)}/appointments/${appointmentId}/confirm`, { method: 'POST', body: { code } }),
+  /** Público, sem sessão: termos, política e os textos das caixas de consentimento. */
+  legal: () => request<LegalInfo>('/api/legal'),
+
+  confirm: (slug: string, appointmentId: string, code: string, consents: ConsentChoice) =>
+    request<ConfirmResponse>(`${base(slug)}/appointments/${appointmentId}/confirm`, { method: 'POST', body: { code, ...consents } }),
 
   requestCode: (slug: string, phone: string) =>
     request<{ sent: boolean }>(`${base(slug)}/me/code`, { method: 'POST', body: { phone } }),

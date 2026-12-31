@@ -60,6 +60,7 @@ describe('agendamento pelo link público', () => {
     await user.type(await screen.findByLabelText('Nome'), 'Maria Cliente')
     await user.type(screen.getByLabelText('E-mail'), 'maria@teste.com')
     await user.type(screen.getByLabelText(/Celular/), '15999990003')
+    await user.click(await screen.findByLabelText(/Concordo em receber/))
     await user.click(screen.getByRole('button', { name: /Reservar/ }))
 
     expect(await screen.findByText('Digite o código')).toBeInTheDocument()
@@ -110,6 +111,7 @@ describe('agendamento pelo link público', () => {
     await user.type(await screen.findByLabelText('Nome'), 'Maria Cliente')
     await user.type(screen.getByLabelText('E-mail'), 'maria@teste.com')
     await user.type(screen.getByLabelText(/Celular/), '15999990003')
+    await user.click(await screen.findByLabelText(/Concordo em receber/))
     await user.click(screen.getByRole('button', { name: /Reservar/ }))
     await screen.findByText('Digite o código')
     expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ professionalId: null })
@@ -130,6 +132,7 @@ describe('agendamento pelo link público', () => {
     await user.type(await screen.findByLabelText('Nome'), 'Maria')
     await user.type(screen.getByLabelText('E-mail'), 'maria@teste.com')
     await user.type(screen.getByLabelText(/Celular/), '15999990003')
+    await user.click(await screen.findByLabelText(/Concordo em receber/))
     await user.click(screen.getByRole('button', { name: /Reservar/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('acabou de ser ocupado')
@@ -252,6 +255,7 @@ describe('cliente já identificado', () => {
     await user.type(await screen.findByLabelText('Nome'), 'Maria Cliente')
     await user.type(screen.getByLabelText('E-mail'), 'maria@teste.com')
     await user.type(screen.getByLabelText(/Celular/), '15999990003')
+    await user.click(await screen.findByLabelText(/Concordo em receber/))
     await user.click(screen.getByRole('button', { name: /Reservar/ }))
     expect(await screen.findByText('Agendamento confirmado!')).toBeInTheDocument()
   })

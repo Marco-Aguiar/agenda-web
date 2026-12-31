@@ -9,8 +9,17 @@ import { ToastProvider } from '../components/ui/Toast'
 
 type Handler = (url: URL, init: RequestInit) => { status?: number; body?: unknown }
 
-/** Simula o backend: cada rota devolve o que o teste definir. Rotas sem handler devolvem 404. */
-export function mockApi(routes: Record<string, Handler>) {
+export const LEGAL = {
+  terms: { version: 'rascunho-1', effectiveDate: '2026-12-30', url: null, text: '# Termos de Uso\n\nTexto dos termos.' },
+  privacy: { version: 'rascunho-1', effectiveDate: '2026-12-30', url: null, text: '# Política de Privacidade\n\nTexto da política.' },
+  transactionalConsent: { version: 'rascunho-1', text: 'Concordo em receber mensagens sobre o meu agendamento' },
+  marketingConsent: { version: 'rascunho-1', text: 'Aceito que este estabelecimento entre em contato' },
+}
+export const ACCEPTED = { required: false, enforced: true, termsVersion: 'rascunho-1', privacyVersion: 'rascunho-1', acceptedAt: '2026-12-30T12:00:00Z' }
+
+/** Simula o backend: cada rota devolve o que o teste definir. Rotas sem handler devolvem 404. Termos já aceitos, salvo se o teste disser outra coisa. */
+export function mockApi(custom: Record<string, Handler>) {
+  const routes: Record<string, Handler> = { 'GET /api/legal': () => ({ body: LEGAL }), 'GET /api/legal/acceptance': () => ({ body: ACCEPTED }), ...custom }
   const calls: { method: string; path: string; body: unknown; headers: Headers; credentials?: RequestCredentials }[] = []
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = new URL(String(input), 'http://localhost')

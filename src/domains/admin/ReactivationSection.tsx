@@ -17,7 +17,7 @@ export function ReactivationSection({ customerId }: { customerId: string }) {
   const query = useQuery({ queryKey: ['customer', me.tenantId, customerId, 'reactivation'], queryFn: () => customerApi.reactivation(customerId) })
   const change = useMutation({
     mutationFn: (optOut: boolean) => customerApi.setOptOut(customerId, optOut),
-    onSuccess: (_data, optOut) => { toast.success(optOut ? 'Pronto. Este cliente não será mais chamado.' : 'Cliente liberado para contato.'); setConfirming(false) },
+    onSuccess: (_data, optOut) => { toast.success(optOut ? 'Pronto. Este cliente não será mais chamado.' : 'Pedido removido. O cliente só volta a ser chamado depois de autorizar o contato de novo.'); setConfirming(false) },
     onError: toast.error,
     onSettled: () => Promise.all(['inactive', 'customer'].map((key) => queryClient.invalidateQueries({ queryKey: [key, me.tenantId] }))),
   })

@@ -2,12 +2,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
-import { authApi, tenantApi } from '../api/staff'
+import { authApi, legalApi, tenantApi } from '../api/staff'
 import { ApiError } from '../api/client'
-import { UNAUTHORIZED } from '../api/session'
+import { TERMS_REQUIRED, UNAUTHORIZED } from '../api/session'
 import type { MeResponse, Tenant } from '../api/types'
 import { ErrorNote, Spinner } from '../components/ui/feedback'
 import { useToast } from '../components/ui/Toast'
+import { TermsGate } from '../domains/admin/TermsGate'
 
 interface AuthValue {
   me: MeResponse
@@ -46,7 +47,11 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const me = useSession()
-  const tenant = useQuery({ queryKey: ['tenant'], queryFn: tenantApi.get, enabled: me.data !== null, retry: false, staleTime: 5 * 60_000 })
+  // Só o dono aceita termos. `required` vale mesmo com o bloqueio (428) desligado no servidor.
+  const isOwner = me.data?.role === 'OWNER'
+  const acceptance = useQuery({ queryKey: ['legal-acceptance'], queryFn: legalApi.acceptance, enabled: isOwner, retry: false, staleTime: 5 * 60_000 })
+  const mustAccept = isOwner && acceptance.data?.required === true
+  const tenant = useQuery({ queryKey: ['tenant'], queryFn: tenantApi.get, enabled: me.data !== null && !mustAccept, retry: false, staleTime: 5 * 60_000 })
 
   /** Deixa marcado que não há ninguém logado. */
   const drop = useCallback(async () => {
@@ -64,6 +69,13 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
     window.addEventListener(UNAUTHORIZED, drop)
     return () => window.removeEventListener(UNAUTHORIZED, drop)
   }, [drop])
+
+  // 428 em qualquer chamada: os termos mudaram com o painel aberto. Pergunta de novo e a tela de aceite aparece.
+  useEffect(() => {
+    const recheck = () => void queryClient.invalidateQueries({ queryKey: ['legal-acceptance'] })
+    window.addEventListener(TERMS_REQUIRED, recheck)
+    return () => window.removeEventListener(TERMS_REQUIRED, recheck)
+  }, [queryClient])
 
   const logout = useCallback(async () => {
     try {
@@ -90,14 +102,28 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   )
 
   if (me.data === null) return <Navigate to="/painel/login" replace />
-  if (me.isError || tenant.isError) {
+  if (mustAccept) {
+    return (
+      <TermsGate
+        onLogout={logout}
+        onAccepted={(accepted) => {
+          queryClient.setQueryData(['legal-acceptance'], accepted)
+          // refaz tudo o que o 428 derrubou; sem tocar no aceite, não há como voltar para esta tela em loop
+          void queryClient.resetQueries({ predicate: (q) => !['me', 'legal-acceptance', 'legal'].includes(String(q.queryKey[0])) })
+        }}
+      />
+    )
+  }
+  const failed = [me, acceptance, tenant].find((q) => q.isError)
+  // enquanto o aceite do dono não responde, um 428 do estabelecimento não é erro: é a tela de aceite chegando
+  if (failed && !me.isPending && !(isOwner && acceptance.isPending)) {
     return (
       <main className="mx-auto max-w-md px-5 py-16">
-        <ErrorNote error={me.error ?? tenant.error} onRetry={() => { me.refetch(); tenant.refetch() }} />
+        <ErrorNote error={failed.error} onRetry={() => { [me, acceptance, tenant].filter((q) => q.isError).forEach((q) => void q.refetch()) }} />
       </main>
     )
   }
-  if (!value) return <Spinner label="Entrando" />
+  if (!value || (isOwner && !acceptance.data)) return <Spinner label="Entrando" />
   return <Ctx.Provider value={value}>{children ?? <Outlet />}</Ctx.Provider>
 }
 

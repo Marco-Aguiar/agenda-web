@@ -146,9 +146,11 @@ export function AgendaPage() {
                           ? `Pago ${money(a.paidCents)} · ${PAYMENT_METHODS[a.paymentMethod]}`
                           : `${money(a.priceCents)}, pago no local`}
                       </p>
-                      <a href={whatsappLink(a.customerPhone)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-tonic underline">
-                        <MessageCircle className="size-4" aria-hidden /> {formatPhone(a.customerPhone)}
-                      </a>
+                      {a.customerPhone && (
+                        <a href={whatsappLink(a.customerPhone)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-tonic underline">
+                          <MessageCircle className="size-4" aria-hidden /> {formatPhone(a.customerPhone)}
+                        </a>
+                      )}
                       {a.status === 'CONFIRMED' && (
                         <div className="mt-3 flex flex-wrap gap-2">
                           {started && <Button size="sm" icon={<Check className="size-4" aria-hidden />} onClick={() => setPaying(a)}>Concluir</Button>}

@@ -4,8 +4,10 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { useQueryClient } from '@tanstack/react-query'
 import { authApi } from '../../api/staff'
 import { Button } from '../../components/ui/Button'
-import { TextField } from '../../components/ui/Field'
-import { ErrorNote } from '../../components/ui/feedback'
+import { CheckField, TextField } from '../../components/ui/Field'
+import { ErrorNote, Spinner } from '../../components/ui/feedback'
+import { ApiError } from '../../api/client'
+import { LegalDocs, useLegal } from '../legal/LegalDocs'
 import { isEmail, maskPhone } from '../../lib/format'
 import { useSession } from '../../auth/AuthProvider'
 
@@ -163,7 +165,9 @@ export function SignupPage() {
   const { data: me } = useSession()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const legal = useLegal()
   const [form, setForm] = useState({ businessName: '', ownerName: '', email: '', phone: '', password: '', slug: '' })
+  const [accepted, setAccepted] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
@@ -179,19 +183,27 @@ export function SignupPage() {
     if (form.ownerName.trim().length < 2) next.ownerName = 'Informe o seu nome'
     if (!isEmail(form.email)) next.email = 'Informe um e-mail válido'
     if (form.password.length < 8) next.password = 'A senha precisa ter pelo menos 8 caracteres'
+    if (!accepted) next.accepted = 'Para criar a conta, marque que leu e aceita os dois documentos'
     setErrors(next)
-    if (Object.keys(next).length > 0) return
+    if (Object.keys(next).length > 0 || !legal.data) return
 
+    const shown = legal.data
     setLoading(true); setFailure(null)
     try {
       await authApi.signup({
         businessName: form.businessName.trim(), ownerName: form.ownerName.trim(), email: form.email.trim(),
         password: form.password, phone: form.phone || undefined, slug: form.slug.trim() || undefined,
+        acceptedTermsVersion: shown.terms.version, acceptedPrivacyVersion: shown.privacy.version,
       })
       queryClient.clear()
       navigate('/painel/primeiros-passos', { replace: true })
     } catch (error) {
       setFailure(error)
+      // 409 pode ser termos atualizados com a tela aberta: mostra a versão nova e pede o aceite de novo
+      if (error instanceof ApiError && error.status === 409) {
+        const fresh = (await legal.refetch()).data
+        if (fresh && (fresh.terms.version !== shown.terms.version || fresh.privacy.version !== shown.privacy.version)) setAccepted(false)
+      }
     } finally {
       setLoading(false)
     }
@@ -206,6 +218,14 @@ export function SignupPage() {
         <TextField label="Celular (opcional)" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: maskPhone(e.target.value) }))} inputMode="tel" autoComplete="tel" placeholder="(15) 99999-0000" />
         <TextField label="Senha" type="password" value={form.password} onChange={set('password')} error={errors.password} hint="Pelo menos 8 caracteres." autoComplete="new-password" />
         <TextField label="Endereço do link (opcional)" value={form.slug} onChange={set('slug')} hint="Se ficar vazio, usamos o nome do estabelecimento. Exemplo: barbearia-do-ze" />
+        {legal.isPending && <Spinner />}
+        {legal.isError && <ErrorNote error={legal.error} onRetry={() => legal.refetch()} />}
+        {legal.data && (
+          <>
+            <LegalDocs legal={legal.data} />
+            <CheckField label="Li e aceito os termos de uso e a política de privacidade" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} error={errors.accepted} />
+          </>
+        )}
         {failure !== null && <ErrorNote error={failure} />}
         <Button type="submit" size="lg" loading={loading}>Criar minha agenda</Button>
         <p className="text-center text-sm text-muted">Já tem conta? <Link to="/painel/login" className="font-semibold text-ink underline">Entrar</Link></p>

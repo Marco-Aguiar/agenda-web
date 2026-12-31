@@ -1,19 +1,20 @@
 import { ApiError, request } from './client'
-import { UNAUTHORIZED } from './session'
+import { TERMS_REQUIRED, UNAUTHORIZED } from './session'
 import type {
-  Appointment, AppNotification, AuthResponse, BusinessHour, CatalogItem, CreateManagerRequest,
+  AnonymizeResponse, Appointment, AppNotification, AuthResponse, CustomerConsents, LegalAcceptance, BusinessHour, CatalogItem, CreateManagerRequest,
   CreateManualAppointmentRequest, CreateOwnProfessionalRequest, CreateProfessionalRequest, Customer,
   CustomerSummary, ExceptionRequest, FinanceReport, InactiveCustomer, InactiveQuery, ReactivationContact, ReactivationStatus, RotationEntry, Manager, PaymentInput, MeResponse, Offer, PendingPaymentPage, Professional, ReminderRule,
   RescheduleManualAppointmentRequest, ScheduleException, SignupRequest, Tenant,
   UpdateProfessionalRequest, UpdateTenantRequest, WorkWindow,
 } from './types'
 
-/** Chamada autenticada do painel. 401 avisa que a sessão acabou; 403 relançado para tratamento local. */
+/** Chamada autenticada do painel. 401 avisa que a sessão acabou; 428, que o dono precisa aceitar os termos; 403 relançado para tratamento local. */
 async function staff<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
   try {
     return await request<T>(path, { method, body })
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED))
+    if (e instanceof ApiError && e.status === 428) window.dispatchEvent(new Event(TERMS_REQUIRED))
     throw e
   }
 }
@@ -39,6 +40,12 @@ export const authApi = {
   createManager: (body: CreateManagerRequest) => staff<Manager>('/api/auth/managers', 'POST', body),
   setManagerActive: (id: string, active: boolean) =>
     staff<Manager>(`/api/auth/managers/${id}/active`, 'PATCH', { active }),
+}
+
+export const legalApi = {
+  acceptance: () => staff<LegalAcceptance>('/api/legal/acceptance'),
+  accept: (termsVersion: string, privacyVersion: string) =>
+    staff<LegalAcceptance>('/api/legal/acceptance', 'POST', { termsVersion, privacyVersion }),
 }
 
 export const tenantApi = {
@@ -111,6 +118,11 @@ export const customerApi = {
   markContacted: (id: string, note?: string) =>
     staff<ReactivationContact>(`/api/customers/${id}/reactivation/contact`, 'POST', note ? { note } : undefined),
   setOptOut: (id: string, optOut: boolean) => staff<ReactivationStatus>(`/api/customers/${id}/reactivation/opt-out`, 'PUT', { optOut }),
+  consents: (id: string) => staff<CustomerConsents>(`/api/customers/${id}/consents`),
+  /** Cada chamada grava auditoria: não use para pré-visualizar. */
+  exportData: (id: string) => staff<unknown>(`/api/customers/${id}/export`),
+  anonymize: (id: string, reason?: string) =>
+    staff<AnonymizeResponse>(`/api/customers/${id}/anonymize`, 'POST', reason ? { reason } : undefined),
   history: (id: string, page = 0) => staff<Appointment[]>(`/api/customers/${id}/appointments?page=${page}&size=${HISTORY_PAGE_SIZE}`),
 }
 

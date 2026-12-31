@@ -64,7 +64,7 @@ describe('sessão da equipe', () => {
     renderPanel()
     expect(await screen.findByText('tela de login')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
-    expect(calls.map((c) => c.path)).toEqual(['/api/auth/me', '/api/tenant'])
+    expect(calls.map((c) => c.path).filter((p) => !p.startsWith('/api/legal'))).toEqual(['/api/auth/me', '/api/tenant'])
   })
 
   it('trocar de estabelecimento recarrega o /me', async () => {

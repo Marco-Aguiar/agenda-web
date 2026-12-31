@@ -7,6 +7,8 @@ export type Action =
   | 'tenant:write'            // OWNER — editar configurações do tenant
   | 'commission:write'        // OWNER — percentual de comissão
   | 'payment:correct'         // OWNER, MANAGER — corrigir pagamento já confirmado
+  | 'customer:export'         // OWNER, MANAGER — exportar os dados de um cliente
+  | 'customer:anonymize'      // OWNER — excluir (anonimizar) um cliente
 
 const RULES: Record<Action, StaffRole[]> = {
   'panel:manage': ['OWNER', 'MANAGER'],
@@ -14,6 +16,8 @@ const RULES: Record<Action, StaffRole[]> = {
   'tenant:write': ['OWNER'],
   'commission:write': ['OWNER'],
   'payment:correct': ['OWNER', 'MANAGER'],
+  'customer:export': ['OWNER', 'MANAGER'],
+  'customer:anonymize': ['OWNER'],
 }
 
 export function checkPermission(role: StaffRole, action: Action): boolean {

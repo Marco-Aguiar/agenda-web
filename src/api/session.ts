@@ -9,3 +9,6 @@ export function purgeLegacyTokens() {
 
 /** Disparado em `window` quando uma chamada do painel volta 401. */
 export const UNAUTHORIZED = 'agenda:unauthorized'
+
+/** Disparado em `window` quando o painel volta 428: o dono precisa aceitar os termos vigentes. */
+export const TERMS_REQUIRED = 'agenda:terms-required'

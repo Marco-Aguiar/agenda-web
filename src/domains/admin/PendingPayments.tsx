@@ -67,7 +67,7 @@ export function PendingPayments({ professionalId }: { professionalId: string }) 
               <h2 className="min-w-0 break-words font-bold">{p.customerName}</h2>
               <span className="font-bold">{money(p.priceCents)}</span>
             </div>
-            <a href={whatsappLink(p.customerPhone)} target="_blank" rel="noreferrer" className="text-sm font-medium text-tonic underline">{formatPhone(p.customerPhone)}</a>
+            {p.customerPhone && <a href={whatsappLink(p.customerPhone)} target="_blank" rel="noreferrer" className="text-sm font-medium text-tonic underline">{formatPhone(p.customerPhone)}</a>}
             <p className="text-[15px]">{day(p.startAt)} às {timeOf(p.startAt, tenant.timezone)} · {p.serviceName} com {p.professionalName}</p>
             <p className="text-sm text-muted">Aguardando {waiting(p.daysPending)}</p>
             <div className="mt-3 flex flex-wrap gap-2">

@@ -80,3 +80,25 @@ export function TextAreaField({ label, hint, error, className, ...rest }: TextAr
     </Field>
   )
 }
+
+interface CheckFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'> {
+  label: ReactNode
+  hint?: string
+  error?: string | null
+}
+
+/** Caixa de seleção com rótulo longo (consentimentos, aceite), alvo de toque grande. */
+export function CheckField({ label, hint, error, ...rest }: CheckFieldProps) {
+  const id = useId()
+  const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="flex cursor-pointer items-start gap-3 py-1 text-[15px] leading-snug">
+        <input id={id} type="checkbox" aria-describedby={describedBy} aria-invalid={!!error} className="mt-0.5 size-5 shrink-0" {...rest} />
+        <span>{label}</span>
+      </label>
+      {error ? <p id={`${id}-error`} className="pl-8 text-sm text-pole">{error}</p>
+        : hint ? <p id={`${id}-hint`} className="pl-8 text-sm text-muted">{hint}</p> : null}
+    </div>
+  )
+}

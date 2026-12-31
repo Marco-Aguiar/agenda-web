@@ -19,7 +19,11 @@ export interface MeResponse {
   /** Todos os vínculos autorizados do usuário. Disponível quando backend suportar multi-tenant. */
   tenants?: TenantRef[]
 }
-export interface SignupRequest { businessName: string; slug?: string; ownerName: string; email: string; phone?: string; password: string }
+export interface SignupRequest {
+  businessName: string; slug?: string; ownerName: string; email: string; phone?: string; password: string
+  /** Versões exibidas na tela. Sem elas o dono é criado sem aceite e cai no bloqueio 428. */
+  acceptedTermsVersion?: string; acceptedPrivacyVersion?: string
+}
 
 export interface Tenant {
   id: string; slug: string; name: string; timezone: string; logoUrl: string | null
@@ -56,7 +60,8 @@ export interface Offer { serviceId: string; durationMin: number; priceCents: num
 export type AppointmentStatus = 'HOLD' | 'CONFIRMED' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED' | 'RESCHEDULED'
 export interface Appointment {
   id: string; status: AppointmentStatus; startAt: string; endAt: string
-  professionalId: string; professionalName: string; customerId: string; customerName: string; customerPhone: string
+  /** customerPhone vem null quando o cliente foi excluído. */
+  professionalId: string; professionalName: string; customerId: string; customerName: string; customerPhone: string | null
   serviceId: string; serviceName: string; priceCents: number; countsAsAbsence: boolean; source: 'LINK' | 'WHATSAPP' | 'PANEL'
   /** null fora de COMPLETED; paidCents e paymentMethod só vêm quando PAID. */
   paymentStatus: PaymentStatus | null; paidCents: number | null; paymentMethod: PaymentMethod | null
@@ -82,7 +87,7 @@ export interface FinanceReport {
 }
 
 export interface PendingPayment {
-  appointmentId: string; startAt: string; customerId: string; customerName: string; customerPhone: string
+  appointmentId: string; startAt: string; customerId: string; customerName: string; customerPhone: string | null
   serviceId: string; serviceName: string; professionalId: string; professionalName: string
   priceCents: number; daysPending: number
 }
@@ -129,7 +134,7 @@ export interface ReminderRule { minutesBefore: number; channel: ReminderChannel 
 export interface SlotView { professionalId: string; professionalName: string; startAt: string; localStart: string }
 export interface AvailabilityResponse { available: boolean; exact: SlotView | null; suggestions: SlotView[] }
 /** Sem professionalId o rodízio decide quem atende. */
-export interface HoldRequest { itemId: string; professionalId?: string | null; at: string; name?: string; email?: string; phone?: string }
+export interface HoldRequest extends Partial<ConsentChoice> { itemId: string; professionalId?: string | null; at: string; name?: string; email?: string; phone?: string }
 export interface HoldResponse { appointmentId: string; professionalId: string; startAt: string; holdExpiresAt: string | null; confirmed: boolean }
 export interface PublicAppointment {
   id: string; status: AppointmentStatus; startAt: string; endAt: string
@@ -152,6 +157,8 @@ export interface InactiveCustomer {
   lastVisitAt: string | null; daysSinceLastVisit: number | null; customerSince: string
   completedVisits: number; totalSpentCents: number; topService: { serviceId: string; serviceName: string } | null
   lastContactedAt: string | null; lastContactedByName: string | null
+  /** Sem consentimento de marketing vigente o cliente aparece, mas não pode ser marcado como contatado. */
+  marketingConsent?: boolean; eligible?: boolean
 }
 export interface ReactivationContact { id: string; contactedAt: string; contactedBy: string; contactedByName: string; note: string | null }
 export interface ReactivationStatus {
@@ -159,3 +166,18 @@ export interface ReactivationStatus {
   lastContactAt: string | null
   contacts: ReactivationContact[]
 }
+
+// ---- LGPD: termos, consentimento, exportação e exclusão
+/** Vem `text` (Markdown) ou `url`, nunca os dois. */
+export interface LegalDocument { version: string; effectiveDate: string; url: string | null; text: string | null }
+export interface ConsentText { version: string; text: string }
+export interface LegalInfo { terms: LegalDocument; privacy: LegalDocument; transactionalConsent: ConsentText; marketingConsent: ConsentText }
+export interface LegalAcceptance { required: boolean; enforced: boolean; termsVersion: string; privacyVersion: string; acceptedAt: string | null }
+/** As duas caixas do link público. Só são gravadas quando o agendamento é confirmado. */
+export interface ConsentChoice { transactionalConsent: boolean; marketingConsent: boolean }
+export interface ConsentRecord {
+  id: string; type: 'TRANSACTIONAL' | 'MARKETING'; textVersion: string; source: 'LINK' | 'PANEL' | 'WHATSAPP'
+  grantedAt: string; revokedAt: string | null; revokedSource: string | null
+}
+export interface CustomerConsents { customerId: string; transactional: boolean; marketing: boolean; history: ConsentRecord[] }
+export interface AnonymizeResponse { customerId: string; anonymizedAt: string; cancelledAppointments: number }

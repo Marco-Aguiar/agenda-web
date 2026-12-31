@@ -18,6 +18,7 @@ const SettingsPage = lazy(() => import('./domains/admin/SettingsPage').then((m) 
 const TeamPage = lazy(() => import('./domains/admin/TeamPage').then((m) => ({ default: m.TeamPage })))
 const BookingPage = lazy(() => import('./domains/public/BookingPage').then((m) => ({ default: m.BookingPage })))
 const ManagePage = lazy(() => import('./domains/public/ManagePage').then((m) => ({ default: m.ManagePage })))
+const LegalPage = lazy(() => import('./domains/legal/LegalPage').then((m) => ({ default: m.LegalPage })))
 const PublicShell = lazy(() => import('./domains/public/PublicShell').then((m) => ({ default: m.PublicShell })))
 
 function RootRedirect() {
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="/b/:slug" element={<PublicShell />}>
           <Route index element={<BookingPage />} />
           <Route path="meus-agendamentos" element={<ManagePage />} />
+          <Route path="termos" element={<LegalPage />} />
         </Route>
 
         {/* Painel de dono e profissionais */}

@@ -100,8 +100,11 @@ export function InactiveCustomers() {
                 <p className="font-bold">{c.name}</p>
                 {c.neverVisited && <Badge tone="info">Nunca veio</Badge>}
                 {c.lastContactedAt && <Badge tone="warn">Contatado em {day(c.lastContactedAt)}</Badge>}
+                {c.eligible === false && <Badge tone="neutral">Sem autorização de contato</Badge>}
               </div>
-              <a href={whatsappLink(c.phone)} target="_blank" rel="noreferrer" className="text-sm font-medium text-tonic underline">{formatPhone(c.phone)}</a>
+              {c.eligible === false
+                ? <p className="text-sm text-muted">{formatPhone(c.phone)}</p>
+                : <a href={whatsappLink(c.phone)} target="_blank" rel="noreferrer" className="text-sm font-medium text-tonic underline">{formatPhone(c.phone)}</a>}
               {c.lastVisitAt
                 ? <p className="text-[15px]">Última visita {day(c.lastVisitAt)}, há {c.daysSinceLastVisit} dias</p>
                 : <p className="text-[15px]">Cadastrado em {day(c.customerSince)}</p>}
@@ -112,8 +115,11 @@ export function InactiveCustomers() {
                 </p>
               )}
               {c.lastContactedByName && <p className="text-sm text-muted">Último contato por {c.lastContactedByName}</p>}
+              {c.eligible === false && (
+                <p className="mt-2 text-sm text-muted">Este cliente ainda não autorizou contato de reativação, então não pode ser chamado. Ele pode autorizar ao agendar pelo link.</p>
+              )}
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={() => { setNote(''); setContacting(c) }}>Marcar contatado</Button>
+                {c.eligible !== false && <Button size="sm" variant="secondary" onClick={() => { setNote(''); setContacting(c) }}>Marcar contatado</Button>}
                 <Button size="sm" variant="ghost" onClick={() => setOptingOut(c)}>Não chamar mais</Button>
               </div>
             </li>

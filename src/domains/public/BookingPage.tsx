@@ -6,10 +6,11 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { publicApi } from '../../api/public'
-import type { HoldResponse, PublicAppointment, PublicItem, PublicProfessional, SlotView } from '../../api/types'
+import type { ConsentChoice, HoldResponse, PublicAppointment, PublicItem, PublicProfessional, SlotView } from '../../api/types'
 import { Button } from '../../components/ui/Button'
-import { TextField } from '../../components/ui/Field'
-import { ErrorNote } from '../../components/ui/feedback'
+import { CheckField, TextField } from '../../components/ui/Field'
+import { ErrorNote, Spinner } from '../../components/ui/feedback'
+import { useLegal } from '../legal/LegalDocs'
 import { isEmail, maskPhone, money } from '../../lib/format'
 import { countdown, secondsUntil, whenShort } from '../../lib/time'
 import { SlotPicker } from './SlotPicker'
@@ -28,6 +29,8 @@ export function BookingPage() {
   const [professional, setProfessional] = useState<PublicProfessional | typeof ANY | null>(null)
   const [slot, setSlot] = useState<SlotView | null>(null)
   const [hold, setHold] = useState<HoldResponse | null>(null)
+  /** O que o cliente marcou no formulário: vai de novo na confirmação, que é quando o consentimento é gravado. */
+  const [consents, setConsents] = useState<ConsentChoice | null>(null)
   const [confirmed, setConfirmed] = useState<PublicAppointment | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [autoHolding, setAutoHolding] = useState(false)
@@ -71,6 +74,8 @@ export function BookingPage() {
           setNotice('Horário não está mais disponível. Escolha outro.')
           setStep('time')
         } else {
+          // 400: cliente identificado ainda sem o aceite das mensagens do agendamento; o formulário pede
+          if (error instanceof ApiError && error.status === 400) setNotice(error.message)
           refreshCustomer()
           setStep('details')
         }
@@ -167,10 +172,11 @@ export function BookingPage() {
               item={item}
               slot={slot}
               professionalId={professionalId}
-              onHeld={(h) => {
+              onHeld={(h, chosen) => {
             setNotice(null)
             // com o cookie do cliente, até a reserva pelo formulário já volta confirmada
             if (h.confirmed) return finishConfirmed(h, slot)
+            setConsents(chosen)
             setHold(h)
             setStep('code')
           }}
@@ -178,9 +184,10 @@ export function BookingPage() {
             />
       )}
 
-      {step === 'code' && hold && slot && (
+      {step === 'code' && hold && slot && consents && (
         <CodeStep
           hold={hold}
+          consents={consents}
           onConfirmed={(appointment) => { refreshCustomer(); setConfirmed(appointment); setStep('done') }}
           onExpired={() => { setHold(null); setSlot(null); setNotice('A reserva expirou. Escolha o horário de novo.'); setStep('time') }}
         />
@@ -205,6 +212,8 @@ export function BookingPage() {
 
       <footer className="mt-4 text-center text-sm text-muted">
         {step !== 'done' && <Link to={`/b/${slug}/meus-agendamentos`} className="underline">Já tem um agendamento? Veja, cancele ou remarque</Link>}
+        {/* aba nova: não perde o agendamento em andamento */}
+        <p className="mt-2"><a href={`/b/${slug}/termos`} target="_blank" rel="noreferrer" className="underline">Termos de uso e privacidade</a></p>
       </footer>
     </div>
   )
@@ -235,14 +244,17 @@ function DetailsStep({ item, slot, professionalId, onHeld, onSlotTaken }: {
   slot: SlotView
   /** null = sem preferência: o nome do slot é só previsão. */
   professionalId: string | null
-  onHeld: (hold: HoldResponse) => void
+  onHeld: (hold: HoldResponse, consents: ConsentChoice) => void
   onSlotTaken: (message: string) => void
 }) {
   const { slug, info } = usePublic()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [errors, setErrors] = useState<{ name?: string; email?: string; phone?: string }>({})
+  const legal = useLegal()
+  const [transactionalConsent, setTransactionalConsent] = useState(false)
+  const [marketingConsent, setMarketingConsent] = useState(false)
+  const [errors, setErrors] = useState<{ name?: string; email?: string; phone?: string; consent?: string }>({})
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
 
@@ -252,15 +264,18 @@ function DetailsStep({ item, slot, professionalId, onHeld, onSlotTaken }: {
     if (name.trim().length < 2) next.name = 'Informe seu nome'
     if (!isEmail(email)) next.email = 'Informe um e-mail válido'
     if (phone.replace(/\D/g, '').length < 10) next.phone = 'Informe o celular com DDD'
+    if (!transactionalConsent) next.consent = 'Para agendar, marque que aceita receber as mensagens sobre o seu agendamento'
     setErrors(next)
     if (Object.keys(next).length > 0) return
 
+    const consents = { transactionalConsent, marketingConsent }
     setSubmitting(true)
     setFailure(null)
     try {
+      // aqui o consentimento só serve para a API recusar cedo: ele é gravado na confirmação com o código
       onHeld(await publicApi.hold(slug, {
-        itemId: item.id, professionalId, at: slot.localStart, name: name.trim(), email: email.trim(), phone,
-      }))
+        itemId: item.id, professionalId, at: slot.localStart, name: name.trim(), email: email.trim(), phone, ...consents,
+      }), consents)
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) onSlotTaken(error.message)
       else setFailure(error)
@@ -282,6 +297,23 @@ function DetailsStep({ item, slot, professionalId, onHeld, onSlotTaken }: {
         label="Celular com WhatsApp" value={phone} onChange={(e) => setPhone(maskPhone(e.target.value))} error={errors.phone}
         hint="Enviamos um código por WhatsApp para confirmar que o número é seu." autoComplete="tel" inputMode="tel" placeholder="(15) 99999-0000"
       />
+      {legal.isPending && <Spinner />}
+      {legal.isError && <ErrorNote error={legal.error} onRetry={() => legal.refetch()} />}
+      {legal.data && (
+        <fieldset className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
+          <legend className="px-1 text-sm font-medium text-ink/80">Autorizações</legend>
+          <CheckField
+            label={legal.data.transactionalConsent.text} hint="Necessário para agendar." error={errors.consent}
+            checked={transactionalConsent} onChange={(e) => setTransactionalConsent(e.target.checked)}
+          />
+          <CheckField
+            label={legal.data.marketingConsent.text} hint="Opcional. Seu agendamento não depende disso."
+            checked={marketingConsent} onChange={(e) => setMarketingConsent(e.target.checked)}
+          />
+          <a href={`/b/${slug}/termos`} target="_blank" rel="noreferrer" className="text-sm font-medium underline">Ler os termos de uso e a política de privacidade</a>
+        </fieldset>
+      )}
+      {!legal.data && errors.consent && <p role="alert" className="text-sm text-pole">{errors.consent}</p>}
       {failure !== null && <ErrorNote error={failure} />}
       <Button type="submit" size="lg" loading={submitting}>Reservar e receber o código</Button>
       <p className="text-center text-sm text-muted">Seu horário fica reservado por 10 minutos.</p>
@@ -289,8 +321,9 @@ function DetailsStep({ item, slot, professionalId, onHeld, onSlotTaken }: {
   )
 }
 
-function CodeStep({ hold, onConfirmed, onExpired }: {
+function CodeStep({ hold, consents, onConfirmed, onExpired }: {
   hold: HoldResponse
+  consents: ConsentChoice
   onConfirmed: (appointment: PublicAppointment) => void
   onExpired: () => void
 }) {
@@ -320,7 +353,7 @@ function CodeStep({ hold, onConfirmed, onExpired }: {
     setSubmitting(true)
     setFailure(null)
     try {
-      const result = await publicApi.confirm(slug, hold.appointmentId, code)
+      const result = await publicApi.confirm(slug, hold.appointmentId, code, consents)
       onConfirmed(result.appointment)
     } catch (error) {
       if (error instanceof ApiError && error.status === 410) onExpired()
