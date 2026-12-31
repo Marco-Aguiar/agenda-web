@@ -1,0 +1,86 @@
+# Renderizado na subida do container (envsubst): ${API_UPSTREAM}, ${ERROR_REPORT_URL}, ${NGINX_LOCAL_RESOLVERS}.
+
+# Cache por caminho. O 404 de um asset não leva Cache-Control (add_header sem "always").
+map $uri $cache_control {
+  default     "no-cache";
+  ~^/assets/  "public, max-age=31536000, immutable";
+  ~^/api/     "";
+}
+
+# Log sem query string: ela pode ter token de senha, código OAuth ou telefone buscado.
+map $request_uri $log_path { ~^(?<p>[^?]*) $p; }
+log_format sem_query '$remote_addr [$time_local] "$request_method $log_path" $status $body_bytes_sent $request_time';
+
+# Preserva o https informado pelo proxy de fora; sem ele, usa o esquema desta conexão.
+map $http_x_forwarded_proto $forwarded_proto {
+  default $http_x_forwarded_proto;
+  ""      $scheme;
+}
+
+# Porta que o navegador usou. Sem ela o backend supõe 80/443 e, em outra porta, recusa o POST por CORS.
+map $forwarded_proto $default_port {
+  default 80;
+  https   443;
+}
+map $http_host $forwarded_port {
+  default              $default_port;
+  "~:(?<porta>[0-9]+)$" $porta;
+}
+
+server {
+  listen 8080;
+  root /usr/share/nginx/html;
+  index index.html;
+  server_tokens off;
+  access_log /var/log/nginx/access.log sem_query;
+
+  gzip on;
+  gzip_vary on;
+  gzip_proxied any;
+  gzip_min_length 1024;
+  gzip_types text/css application/javascript application/json application/manifest+json image/svg+xml;
+
+  add_header Cache-Control $cache_control;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header Referrer-Policy "no-referrer" always;
+  add_header X-Frame-Options "DENY" always;
+  # img-src https: porque a logo de cada estabelecimento é um link externo.
+  add_header Content-Security-Policy "default-src 'self'; img-src 'self' https: data:; connect-src 'self' ${ERROR_REPORT_URL}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  location ^~ /api/ {
+    # resolver + variável: acompanha a troca de IP quando o backend é recriado.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+    set $api "${API_UPSTREAM}";
+    proxy_pass $api;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    proxy_set_header X-Forwarded-Port $forwarded_port;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # Os cabeçalhos de segurança são os daqui; evita repetir os do backend.
+    proxy_hide_header X-Content-Type-Options;
+    proxy_hide_header Referrer-Policy;
+    proxy_hide_header X-Frame-Options;
+    proxy_hide_header Content-Security-Policy;
+  }
+
+  # Asset que não existe é 404, nunca o index.html.
+  location /assets/ {
+    try_files $uri =404;
+  }
+
+  location = /manifest.webmanifest {
+    types {}
+    default_type application/manifest+json;
+  }
+
+  # SPA: qualquer outra rota volta para o index.html.
+  location / {
+    try_files $uri /index.html;
+  }
+}

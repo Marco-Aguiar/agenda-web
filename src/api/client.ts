@@ -1,4 +1,7 @@
-export const BASE: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8080'
+// Em produção a API é sempre same-origin (/api pelo proxy); VITE_API_URL só vale no dev e nos testes.
+export const BASE: string = import.meta.env.DEV
+  ? ((import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8080')
+  : ''
 
 /** Erro devolvido pela API (ou falha de conexão, com status 0). */
 export class ApiError extends Error {

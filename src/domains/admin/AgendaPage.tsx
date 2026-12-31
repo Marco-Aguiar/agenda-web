@@ -242,7 +242,7 @@ function useProfessionalsForService(professionals: { id: string; displayName: st
     })),
   })
   const loading = !!serviceId && offers.some((q) => q.isPending)
-  const filtered = !serviceId ? professionals : professionals.filter((professional, i) =>
+  const filtered = !serviceId ? professionals : professionals.filter((_, i) =>
     (offers[i].data ?? []).some((offer) => offer.serviceId === serviceId && offer.active))
   return { filtered, loading }
 }
