@@ -208,6 +208,10 @@ export interface WhatsAppConnection {
   active: boolean; simulated: boolean
   wabaId: string | null; phoneNumberId: string | null; displayPhoneNumber: string | null; businessId: string | null
   connectedAt: string | null; lastError: string | null; signup: WhatsAppSignup | null
+  source: 'MANUAL' | 'EMBEDDED_SIGNUP' | null
+  /** A Meta recusou a assinatura do webhook: envia, mas não recebe. */
+  webhookError: string | null
 }
+export interface WhatsAppManualRequest { wabaId: string; phoneNumberId: string; accessToken: string; displayPhoneNumber?: string; businessId?: string; pin?: string }
 export interface WhatsAppConnectRequest { code?: string; wabaId?: string; phoneNumberId?: string; businessId?: string; pin?: string }
 export interface WhatsAppTemplate { key: string; name: string; language: string; category: string; status: string; lastError: string | null; checkedAt: string | null }

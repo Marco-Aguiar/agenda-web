@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgendaSourceSection } from '../domains/admin/AgendaSource'
@@ -160,6 +160,8 @@ describe('WhatsApp do estabelecimento', () => {
     expect(await screen.findByRole('button', { name: 'Conectar WhatsApp' })).toBeInTheDocument()
     expect(screen.getByText('Não conectado')).toBeInTheDocument()
     expect(screen.queryByLabelText(/ID da Meta/)).not.toBeInTheDocument()
+    // o jargão da Meta fica só dentro da área assistida, recolhida
+    screen.getByText('Conexão assistida (piloto)').closest('details')!.remove()
     expect(document.body.innerHTML).not.toMatch(/WABA|phoneNumberId/)
   })
 
@@ -276,7 +278,108 @@ describe('WhatsApp do estabelecimento', () => {
 
   it('gerente vê a situação, mas não conecta', async () => {
     renderStaff('MANAGER', <WhatsAppSection />, { [WA]: () => ({ body: wa() }) })
-    expect(await screen.findByText('Só o dono pode conectar ou desconectar o WhatsApp.')).toBeInTheDocument()
+    expect(await screen.findByText('Só o dono pode conectar pela Meta ou desconectar o WhatsApp.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Conectar WhatsApp' })).not.toBeInTheDocument()
+  })
+})
+
+describe('conexão assistida (piloto)', () => {
+  const MANUAL = 'POST /api/integrations/whatsapp/manual'
+  const TOKEN = 'EAAGtoken-secreto-1234567890'
+  const manual = (extra: object = {}) => ({ ...CONNECTED, source: 'MANUAL', webhookError: null, ...extra })
+  const area = () => screen.queryByText('Conexão assistida (piloto)')
+  async function fill(user: ReturnType<typeof userEvent.setup>, optional = false) {
+    await user.click(await screen.findByText('Conexão assistida (piloto)'))
+    await user.type(screen.getByLabelText('ID da conta do WhatsApp Business (WABA ID)'), '111')
+    await user.type(screen.getByLabelText('ID do número (Phone number ID)'), '222')
+    await user.type(screen.getByLabelText('Token de acesso'), TOKEN)
+    if (optional) {
+      await user.type(screen.getByLabelText('Número exibido (opcional)'), '+55 11 4000-0000')
+      await user.type(screen.getByLabelText('ID da empresa na Meta (opcional)'), '333')
+      await user.type(screen.getByLabelText('PIN de 6 dígitos (opcional)'), '123456')
+    }
+  }
+  const secretsCleared = () => {
+    expect(screen.getByLabelText('Token de acesso')).toHaveValue('')
+    expect(screen.getByLabelText('PIN de 6 dígitos (opcional)')).toHaveValue('')
+    expect(document.body.innerHTML).not.toContain(TOKEN)
+  }
+
+  it('fica recolhida, abaixo do Embedded Signup, com token e PIN em campo de senha', async () => {
+    renderStaff('OWNER', <WhatsAppSection />, { [WA]: () => ({ body: wa() }) })
+    const main = await screen.findByRole('button', { name: 'Conectar WhatsApp' })
+    expect(area()!.closest('details')).not.toHaveAttribute('open')
+    expect(main.compareDocumentPosition(area()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByLabelText('Token de acesso')).toHaveAttribute('type', 'password')
+    expect(screen.getByLabelText('PIN de 6 dígitos (opcional)')).toHaveAttribute('type', 'password')
+  })
+
+  it('sucesso: envia os dados, limpa token e PIN, não guarda nem loga, mostra a origem manual', async () => {
+    const user = userEvent.setup()
+    const store = vi.spyOn(Storage.prototype, 'setItem')
+    const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m))
+    const calls = renderStaff('OWNER', <WhatsAppSection />, {
+      [WA]: () => ({ body: wa() }), [MANUAL]: () => ({ body: manual() }), [TEMPLATES]: () => ({ body: [] }),
+    })
+    await fill(user, true)
+    await user.click(screen.getByRole('button', { name: 'Conectar com estes dados' }))
+    expect(await screen.findByText('Assistida/manual')).toBeInTheDocument()
+    expect(screen.getByText('Conectado')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      wabaId: '111', phoneNumberId: '222', accessToken: TOKEN, displayPhoneNumber: '+55 11 4000-0000', businessId: '333', pin: '123456',
+    })
+    secretsCleared()
+    expect(JSON.stringify([store.mock.calls, logs.map((l) => l.mock.calls)])).not.toMatch(/secreto|123456/)
+    vi.restoreAllMocks()
+  })
+
+  it('erro: mensagem simples sem o token, e token e PIN limpos', async () => {
+    const user = userEvent.setup()
+    const calls = renderStaff('MANAGER', <WhatsAppSection />, {
+      [WA]: () => ({ body: wa() }),
+      [MANUAL]: () => ({ status: 502, body: { error: `A Meta recusou o token ${TOKEN}` } }),
+    })
+    await fill(user)
+    await user.type(screen.getByLabelText('PIN de 6 dígitos (opcional)'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Conectar com estes dados' }))
+    expect(await screen.findByText(/Não foi possível conectar. A Meta recusou o token/)).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ wabaId: '111', phoneNumberId: '222', accessToken: TOKEN, pin: '123456' })
+    secretsCleared()
+    expect(screen.getByLabelText('ID da conta do WhatsApp Business (WABA ID)')).toHaveValue('111')
+  })
+
+  it('origem Embedded Signup também aparece', async () => {
+    renderStaff('OWNER', <WhatsAppSection />, { [WA]: () => ({ body: manual({ source: 'EMBEDDED_SIGNUP' }) }), [TEMPLATES]: () => ({ body: [] }) })
+    expect(await screen.findByText('Embedded Signup')).toBeInTheDocument()
+  })
+
+  it('webhookError: avisa, deixa substituir e o dono tenta assinar de novo pelo reconnect', async () => {
+    const user = userEvent.setup()
+    const calls = renderStaff('OWNER', <WhatsAppSection />, {
+      [WA]: () => ({ body: manual({ webhookError: 'Permissão insuficiente' }) }), [TEMPLATES]: () => ({ body: [] }),
+      'POST /api/integrations/whatsapp/reconnect': () => ({ body: manual() }),
+    })
+    expect(await screen.findByText(/mensagens podem sair, mas as respostas dos clientes e o robô podem não chegar/)).toHaveTextContent('Permissão insuficiente')
+    expect(screen.getByRole('button', { name: 'Substituir conexão' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tentar assinatura de novo' }))
+    await vi.waitFor(() => expect(screen.queryByText(/podem não chegar/)).not.toBeInTheDocument())
+    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ path: '/api/integrations/whatsapp/reconnect', body: undefined })
+  })
+
+  it('gerente vê o aviso e a área assistida, sem o botão de reassinar (só dono)', async () => {
+    renderStaff('MANAGER', <WhatsAppSection />, { [WA]: () => ({ body: manual({ webhookError: 'x' }) }), [TEMPLATES]: () => ({ body: [] }) })
+    expect(await screen.findByText(/podem não chegar/)).toBeInTheDocument()
+    expect(area()).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tentar assinatura de novo' })).not.toBeInTheDocument()
+  })
+
+  it('profissional não vê a área; ambiente indisponível também não', async () => {
+    renderStaff('PROFESSIONAL', <WhatsAppSection />, { [WA]: () => ({ body: wa() }) })
+    await screen.findByText(/Só o dono pode conectar/)
+    expect(area()).not.toBeInTheDocument()
+    cleanup()
+    renderStaff('OWNER', <WhatsAppSection />, { [WA]: () => ({ body: wa({ mode: 'UNAVAILABLE', signup: null }) }) })
+    await screen.findByText(/ainda não está disponível/)
+    expect(area()).not.toBeInTheDocument()
   })
 })

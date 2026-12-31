@@ -12,6 +12,7 @@ import { TextField } from '../../components/ui/Field'
 import { ErrorNote, Spinner } from '../../components/ui/feedback'
 import { useToast } from '../../components/ui/Toast'
 import { loadMetaSdk, runEmbeddedSignup } from '../../lib/embeddedSignup'
+import { WhatsAppManual } from './WhatsAppManual'
 
 export function useWhatsApp() {
   const { me } = useAuth()
@@ -32,6 +33,7 @@ export function WhatsAppSection() {
   const { me } = useAuth()
   const { can } = usePermission()
   const owner = can('tenant:write')
+  const assisted = can('panel:manage')
   const toast = useToast()
   const queryClient = useQueryClient()
   const query = useWhatsApp()
@@ -55,7 +57,7 @@ export function WhatsAppSection() {
     queryClient.invalidateQueries({ queryKey: ['whatsapp-templates'] })
     queryClient.invalidateQueries({ queryKey: ['readiness'] })
     setProblem(undefined); setConfirmOff(false); setPin('')
-    if (data.active) toast.success(text)
+    if (data.active && !data.webhookError) toast.success(text)
   }
   // depois de uma falha na Meta a conexão pode ter ficado em erro no servidor: relê a situação
   const failed = (e: unknown) => { setProblem(errorMessage(e)); void query.refetch() }
@@ -128,6 +130,14 @@ export function WhatsAppSection() {
               Número conectado: <strong className="whitespace-nowrap">{wa.displayPhoneNumber ?? (wa.simulated ? 'número simulado' : 'não informado pela Meta')}</strong>
             </p>
           )}
+          {wa.source && (wa.status === 'CONNECTED' || wa.status === 'ERROR') && (
+            <p className="text-sm text-muted">Origem da conexão: <strong>{wa.source === 'MANUAL' ? 'Assistida/manual' : 'Embedded Signup'}</strong></p>
+          )}
+          {wa.webhookError && (
+            <p role="alert" className="break-words rounded-lg bg-brass-soft p-3 text-sm">
+              As mensagens podem sair, mas as respostas dos clientes e o robô podem não chegar até a assinatura de recebimento na Meta ser corrigida. Motivo: {wa.webhookError}
+            </p>
+          )}
           {wa.status === 'CONNECTED' && !wa.active && (
             <p role="alert" className="rounded-lg bg-brass-soft p-3 text-sm">Esta conexão não está valendo neste ambiente. Conecte o WhatsApp de novo.</p>
           )}
@@ -150,6 +160,7 @@ export function WhatsAppSection() {
               )}
               <div className="flex flex-wrap gap-2">
                 {wa.status === 'ERROR' && <Button loading={retry.isPending} disabled={connect.isPending} onClick={() => retry.mutate()}>Tentar de novo</Button>}
+                {wa.status !== 'ERROR' && wa.webhookError && <Button variant="secondary" loading={retry.isPending} disabled={connect.isPending} onClick={() => retry.mutate()}>Tentar assinatura de novo</Button>}
                 {!wa.active && canOpen && (
                   <Button variant={wa.status === 'ERROR' ? 'secondary' : 'primary'} loading={connect.isPending} disabled={retry.isPending} onClick={() => connect.mutate()}>
                     {wa.status === 'NOT_CONNECTED' ? 'Conectar WhatsApp' : 'Reconectar WhatsApp'}
@@ -160,7 +171,11 @@ export function WhatsAppSection() {
               {connect.isPending && !simulatedMode && <p role="status" className="text-sm text-muted">Conclua os passos na janela da Meta que abriu. Se ela não aparecer, libere pop-ups para esta página.</p>}
             </>
           ) : (
-            <p className="text-sm text-muted">Só o dono pode conectar ou desconectar o WhatsApp.</p>
+            <p className="text-sm text-muted">Só o dono pode conectar pela Meta ou desconectar o WhatsApp.</p>
+          )}
+
+          {assisted && wa.mode !== 'UNAVAILABLE' && (
+            <WhatsAppManual replacing={wa.status === 'CONNECTED'} onConnected={applied('WhatsApp conectado.')} onFailed={() => { setProblem(undefined); void query.refetch() }} />
           )}
 
           {wa.status === 'CONNECTED' && <Templates owner={owner} />}
