@@ -65,7 +65,7 @@ Para apontar o desenvolvimento para outra API, copie `.env.example` para `.env` 
 
 ```
 src/
-├── api/          cliente HTTP, tipos do backend, sessão (tokens) e funções por área
+├── api/          cliente HTTP, tipos do backend, sessão e funções por área
 ├── auth/         login, proteção das rotas do painel
 ├── components/ui botões, campos, janelas, avisos
 ├── domains/
@@ -79,8 +79,11 @@ src/
 
 - **Fuso horário:** todas as datas aparecem no fuso do estabelecimento (`America/Sao_Paulo` por padrão), não no do aparelho.
   A busca de horário envia `AAAA-MM-DDTHH:mm` local, e o backend converte.
-- **Tokens:** o painel guarda o token da equipe no navegador (`localStorage`). O cliente do link público guarda um token por estabelecimento,
-  válido por 2 horas. Se o servidor responder 401, a sessão é encerrada e a pessoa volta para a tela de entrada.
+- **Sessão:** cookie `HttpOnly` gravado pela API (equipe: 12 h; cliente do link público: 2 h, um por estabelecimento).
+  O front não lê nem guarda token: pergunta quem está logado em `/api/auth/me` e `/api/public/{slug}/me`, e sai pelas rotas `logout`.
+  Se o servidor responder 401, volta para o login (ou para o pedido de celular). Contrato: `docs/contrato-sessao-cookie.md` no agenda-api.
+- **Mesma origem:** o navegador sempre chama `/api` no próprio endereço do site (nginx em produção, proxy do Vite no dev e no preview).
+  Esse endereço precisa estar em `CORS_ORIGINS` ou `FRONTEND_URL` no backend, senão `POST`/`PUT`/`DELETE` voltam 403.
 - **Cores do estabelecimento:** a página pública troca as variáveis CSS `--brand` e `--accent` e escolhe sozinha o texto claro ou escuro para dar contraste.
 - **Feriados:** o painel mostra um aviso ao marcar folga em feriado nacional (mesma regra do backend: sem expediente por padrão).
 
@@ -90,7 +93,7 @@ São gravadas no JavaScript no momento do build e qualquer visitante consegue le
 
 | Variável | Quando vale | Para que serve |
 |---|---|---|
-| `VITE_API_URL` | só `npm run dev` e testes (padrão `http://localhost:8080`) | endereço da API. O build de produção ignora e chama `/api` na mesma origem |
+| `VITE_API_URL` | só `npm run dev` e `preview` (padrão `http://localhost:8080`) | para onde o Vite repassa `/api`. O navegador não usa este valor |
 | `VITE_ERROR_REPORT_URL` | build (opcional) | recebe os erros que derrubam a tela: `POST` com corpo JSON enviado como `text/plain` (`message`, `stack`, `componentStack`, `path`, `at`). Use `https`, sem query string. Vazio = não envia |
 
 O container aceita ainda, em tempo de execução, `API_UPSTREAM` (padrão `http://api:8080`): o endereço do backend

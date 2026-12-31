@@ -23,6 +23,11 @@ describe('erro da API', () => {
     await expect(request('/api/x')).rejects.toMatchObject({ status, message })
   })
 
+  it('403 em texto puro (bloqueio de CORS) vira aviso amigável', async () => {
+    respond(403, 'Invalid CORS request')
+    await expect(request('/api/x')).rejects.toMatchObject({ status: 403, message: 'Acesso bloqueado. Recarregue a página e tente de novo.' })
+  })
+
   it('corpo que não é JSON (ex.: 502 do proxy) vira mensagem genérica', async () => {
     respond(502, '<html>Bad Gateway</html>')
     await expect(request('/api/x')).rejects.toMatchObject({ status: 502, message: 'Algo deu errado (código 502). Tente novamente.' })

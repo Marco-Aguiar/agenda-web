@@ -1,6 +1,6 @@
 import { request } from './client'
 import type {
-  AvailabilityResponse, ConfirmResponse, HoldRequest, HoldResponse, PublicAppointment, PublicInfo, RescheduleRequest,
+  AvailabilityResponse, ConfirmResponse, CustomerIdentity, HoldRequest, HoldResponse, PublicAppointment, PublicInfo, RescheduleRequest,
 } from './types'
 
 const base = (slug: string) => `/api/public/${encodeURIComponent(slug)}`
@@ -13,7 +13,7 @@ export const publicApi = {
       `${base(slug)}/availability?itemId=${itemId}${professionalId ? `&professionalId=${professionalId}` : ''}&at=${encodeURIComponent(at)}`,
     ),
 
-  hold: (slug: string, body: HoldRequest, token?: string) => request<HoldResponse>(`${base(slug)}/appointments`, { method: 'POST', body, token }),
+  hold: (slug: string, body: HoldRequest) => request<HoldResponse>(`${base(slug)}/appointments`, { method: 'POST', body }),
 
   confirm: (slug: string, appointmentId: string, code: string) =>
     request<ConfirmResponse>(`${base(slug)}/appointments/${appointmentId}/confirm`, { method: 'POST', body: { code } }),
@@ -22,15 +22,19 @@ export const publicApi = {
     request<{ sent: boolean }>(`${base(slug)}/me/code`, { method: 'POST', body: { phone } }),
 
   accessToken: (slug: string, phone: string, code: string) =>
-    request<{ token: string }>(`${base(slug)}/me/token`, { method: 'POST', body: { phone, code } }),
+    request<void>(`${base(slug)}/me/token`, { method: 'POST', body: { phone, code } }),
 
-  myAppointments: (slug: string, token: string) => request<PublicAppointment[]>(`${base(slug)}/me/appointments`, { token }),
+  me: (slug: string) => request<CustomerIdentity>(`${base(slug)}/me`),
 
-  cancel: (slug: string, token: string, id: string) =>
-    request<{ countedAsAbsence: boolean }>(`${base(slug)}/me/appointments/${id}/cancel`, { method: 'POST', token }),
+  logout: (slug: string) => request<void>(`${base(slug)}/me/logout`, { method: 'POST' }),
 
-  reschedule: (slug: string, token: string, id: string, body: RescheduleRequest) =>
-    request<PublicAppointment>(`${base(slug)}/me/appointments/${id}/reschedule`, { method: 'POST', token, body }),
+  myAppointments: (slug: string) => request<PublicAppointment[]>(`${base(slug)}/me/appointments`),
+
+  cancel: (slug: string, id: string) =>
+    request<{ countedAsAbsence: boolean }>(`${base(slug)}/me/appointments/${id}/cancel`, { method: 'POST' }),
+
+  reschedule: (slug: string, id: string, body: RescheduleRequest) =>
+    request<PublicAppointment>(`${base(slug)}/me/appointments/${id}/reschedule`, { method: 'POST', body }),
 
   resendCode: (slug: string, appointmentId: string) =>
     request<void>(`${base(slug)}/appointments/${appointmentId}/resend-code`, { method: 'POST' }),

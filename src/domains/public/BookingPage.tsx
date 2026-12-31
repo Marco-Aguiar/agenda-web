@@ -1,10 +1,10 @@
 import clsx from 'clsx'
 import { ArrowLeft, CheckCircle2, ChevronRight, Timer } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../api/client'
-import { customerSession } from '../../api/session'
 import { publicApi } from '../../api/public'
 import type { HoldResponse, PublicAppointment, PublicItem, PublicProfessional, SlotView } from '../../api/types'
 import { Button } from '../../components/ui/Button'
@@ -14,12 +14,15 @@ import { isEmail, maskPhone, money } from '../../lib/format'
 import { countdown, secondsUntil, whenShort } from '../../lib/time'
 import { SlotPicker } from './SlotPicker'
 import { usePublic } from './PublicShell'
+import { useCustomer } from './useCustomer'
 
 type Step = 'service' | 'professional' | 'time' | 'details' | 'code' | 'done'
 const ANY = 'any' as const
 
 export function BookingPage() {
   const { slug, info } = usePublic()
+  const queryClient = useQueryClient()
+  const customer = useCustomer(slug)
   const [step, setStep] = useState<Step>('service')
   const [item, setItem] = useState<PublicItem | null>(null)
   const [professional, setProfessional] = useState<PublicProfessional | typeof ANY | null>(null)
@@ -33,35 +36,42 @@ export function BookingPage() {
     setStep('service'); setItem(null); setProfessional(null); setSlot(null); setHold(null); setConfirmed(null); setNotice(null); setAutoHolding(false)
   }
 
+  /** A identificação mudou no servidor (cookie novo ou vencido): pergunta de novo. */
+  function refreshCustomer() {
+    queryClient.removeQueries({ queryKey: ['my-appointments', slug] })
+    void queryClient.invalidateQueries({ queryKey: ['customer-me', slug] })
+  }
+
+  /** Cliente já identificado: a API devolve a reserva confirmada, sem código. */
+  function finishConfirmed(h: HoldResponse, s: SlotView) {
+    if (!item) return
+    const prof = info.professionals.find((p) => p.id === h.professionalId)
+    const offer = prof?.offers.find((o) => o.itemId === item.id)
+    setConfirmed({
+      id: h.appointmentId, status: 'CONFIRMED', startAt: h.startAt, endAt: h.startAt,
+      professionalId: h.professionalId, professionalName: prof?.displayName ?? s.professionalName,
+      serviceId: item.id, serviceName: item.name, priceCents: offer?.priceCents ?? item.minPriceCents,
+    })
+    refreshCustomer()
+    setStep('done')
+  }
+
   async function handleSlotPick(s: SlotView) {
     setSlot(s)
     setNotice(null)
-    const token = customerSession.get(slug)
-    if (token && item) {
+    if (customer.data && item) {
       setAutoHolding(true)
       setStep('details')
       try {
-        const h = await publicApi.hold(slug, { itemId: item.id, professionalId, at: s.localStart }, token)
-        if (h.confirmed && h.customerToken) {
-          customerSession.set(slug, h.customerToken)
-          const prof = info.professionals.find((p) => p.id === h.professionalId)
-          const offer = prof?.offers.find((o) => o.itemId === item.id)
-          setConfirmed({
-            id: h.appointmentId, status: 'CONFIRMED', startAt: h.startAt, endAt: h.startAt,
-            professionalId: h.professionalId, professionalName: prof?.displayName ?? s.professionalName,
-            serviceId: item.id, serviceName: item.name, priceCents: offer?.priceCents ?? item.minPriceCents,
-          })
-          setStep('done')
-        } else {
-          customerSession.clear(slug)
-          setStep('details')
-        }
+        const h = await publicApi.hold(slug, { itemId: item.id, professionalId, at: s.localStart })
+        if (h.confirmed) finishConfirmed(h, s)
+        else refreshCustomer()
       } catch (error) {
-        if (error instanceof ApiError && (error as ApiError).status === 409) {
+        if (error instanceof ApiError && error.status === 409) {
           setNotice('Horário não está mais disponível. Escolha outro.')
           setStep('time')
         } else {
-          customerSession.clear(slug)
+          refreshCustomer()
           setStep('details')
         }
       } finally {
@@ -157,7 +167,13 @@ export function BookingPage() {
               item={item}
               slot={slot}
               professionalId={professionalId}
-              onHeld={(h) => { setHold(h); setNotice(null); setStep('code') }}
+              onHeld={(h) => {
+            setNotice(null)
+            // com o cookie do cliente, até a reserva pelo formulário já volta confirmada
+            if (h.confirmed) return finishConfirmed(h, slot)
+            setHold(h)
+            setStep('code')
+          }}
               onSlotTaken={(message) => { setSlot(null); setNotice(message); setStep('time') }}
             />
       )}
@@ -165,7 +181,7 @@ export function BookingPage() {
       {step === 'code' && hold && slot && (
         <CodeStep
           hold={hold}
-          onConfirmed={(appointment, token) => { customerSession.set(slug, token); setConfirmed(appointment); setStep('done') }}
+          onConfirmed={(appointment) => { refreshCustomer(); setConfirmed(appointment); setStep('done') }}
           onExpired={() => { setHold(null); setSlot(null); setNotice('A reserva expirou. Escolha o horário de novo.'); setStep('time') }}
         />
       )}
@@ -275,7 +291,7 @@ function DetailsStep({ item, slot, professionalId, onHeld, onSlotTaken }: {
 
 function CodeStep({ hold, onConfirmed, onExpired }: {
   hold: HoldResponse
-  onConfirmed: (appointment: PublicAppointment, token: string) => void
+  onConfirmed: (appointment: PublicAppointment) => void
   onExpired: () => void
 }) {
   const { slug } = usePublic()
@@ -305,7 +321,7 @@ function CodeStep({ hold, onConfirmed, onExpired }: {
     setFailure(null)
     try {
       const result = await publicApi.confirm(slug, hold.appointmentId, code)
-      onConfirmed(result.appointment, result.token)
+      onConfirmed(result.appointment)
     } catch (error) {
       if (error instanceof ApiError && error.status === 410) onExpired()
       else setFailure(error)

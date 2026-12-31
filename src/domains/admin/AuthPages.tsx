@@ -3,12 +3,11 @@ import type { FormEvent, ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { authApi } from '../../api/staff'
-import { staffSession } from '../../api/session'
 import { Button } from '../../components/ui/Button'
 import { TextField } from '../../components/ui/Field'
 import { ErrorNote } from '../../components/ui/feedback'
 import { isEmail, maskPhone } from '../../lib/format'
-import { useStaffToken } from '../../auth/AuthProvider'
+import { useSession } from '../../auth/AuthProvider'
 
 function AuthFrame({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
@@ -26,7 +25,7 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle: str
 }
 
 export function LoginPage() {
-  const token = useStaffToken()
+  const { data: me } = useSession()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { state } = useLocation()
@@ -35,15 +34,14 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
 
-  if (token) return <Navigate to="/painel" replace />
+  if (me) return <Navigate to="/painel" replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     setLoading(true); setFailure(null)
     try {
-      const result = await authApi.login(email.trim(), password)
+      await authApi.login(email.trim(), password)
       queryClient.clear()
-      staffSession.set(result.token)
       navigate('/painel', { replace: true })
     } catch (error) {
       setFailure(error)
@@ -68,13 +66,13 @@ export function LoginPage() {
 }
 
 export function ForgotPasswordPage() {
-  const token = useStaffToken()
+  const { data: me } = useSession()
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
 
-  if (token) return <Navigate to="/painel" replace />
+  if (me) return <Navigate to="/painel" replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -113,7 +111,7 @@ export function ForgotPasswordPage() {
 }
 
 export function ResetPasswordPage() {
-  const token = useStaffToken()
+  const { data: me } = useSession()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const resetToken = params.get('token') ?? ''
@@ -122,7 +120,7 @@ export function ResetPasswordPage() {
   const [loading, setLoading] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
 
-  if (token) return <Navigate to="/painel" replace />
+  if (me) return <Navigate to="/painel" replace />
 
   if (!resetToken) {
     return (
@@ -162,7 +160,7 @@ export function ResetPasswordPage() {
 }
 
 export function SignupPage() {
-  const token = useStaffToken()
+  const { data: me } = useSession()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [form, setForm] = useState({ businessName: '', ownerName: '', email: '', phone: '', password: '', slug: '' })
@@ -170,7 +168,7 @@ export function SignupPage() {
   const [loading, setLoading] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
 
-  if (token) return <Navigate to="/painel" replace />
+  if (me) return <Navigate to="/painel" replace />
 
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
@@ -186,12 +184,11 @@ export function SignupPage() {
 
     setLoading(true); setFailure(null)
     try {
-      const result = await authApi.signup({
+      await authApi.signup({
         businessName: form.businessName.trim(), ownerName: form.ownerName.trim(), email: form.email.trim(),
         password: form.password, phone: form.phone || undefined, slug: form.slug.trim() || undefined,
       })
       queryClient.clear()
-      staffSession.set(result.token)
       navigate('/painel/primeiros-passos', { replace: true })
     } catch (error) {
       setFailure(error)

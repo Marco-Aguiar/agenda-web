@@ -32,6 +32,9 @@ function bookingApp() {
   )
 }
 
+const ME = { body: { customerId: 'c1', name: 'Maria' } }
+const ANON = { status: 401, body: { error: 'Não autenticado' } }
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('agendamento pelo link público', () => {
@@ -64,7 +67,8 @@ describe('agendamento pelo link público', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar agendamento' }))
 
     expect(await screen.findByText('Agendamento confirmado!')).toBeInTheDocument()
-    expect(localStorage.getItem('agenda.customer.barbearia-teste')).toBe('token-do-cliente')
+    expect(localStorage.length).toBe(0)
+    expect(calls.every((c) => !c.headers.has('Authorization') && c.credentials === 'same-origin')).toBe(true)
 
     const hold = calls.find((c) => c.method === 'POST' && c.path.endsWith('/appointments'))!
     expect(hold.body).toMatchObject({ itemId: 'item-corte', professionalId: 'pro-joao', at: '2030-01-15T10:30', name: 'Maria Cliente', phone: '(15) 99999-0003' })
@@ -160,10 +164,13 @@ describe('agendamento pelo link público', () => {
 describe('área do cliente', () => {
   it('pede o celular, depois o código, e lista os agendamentos', async () => {
     const user = userEvent.setup()
-    mockApi({
+    let identified = false
+    const calls = mockApi({
       'GET /api/public/barbearia-teste': () => ({ body: INFO }),
+      'GET /api/public/barbearia-teste/me': () => (identified ? ME : ANON),
       'POST /api/public/barbearia-teste/me/code': () => ({ body: { sent: true } }),
-      'POST /api/public/barbearia-teste/me/token': () => ({ body: { token: 'tok' } }),
+      'POST /api/public/barbearia-teste/me/token': () => { identified = true; return { body: { token: 'tok' } } },
+      'POST /api/public/barbearia-teste/me/logout': () => { identified = false; return { status: 204 } },
       'GET /api/public/barbearia-teste/me/appointments': () => ({ body: [APPOINTMENT] }),
     })
     renderApp(bookingApp(), '/b/barbearia-teste/meus-agendamentos')
@@ -173,14 +180,19 @@ describe('área do cliente', () => {
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
     expect(await screen.findByText('Corte')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remarcar' })).toBeInTheDocument()
-    expect(localStorage.getItem('agenda.customer.barbearia-teste')).toBe('tok')
+    expect(localStorage.length).toBe(0)
+
+    await user.click(screen.getByRole('button', { name: 'Sair desta área' }))
+    expect(await screen.findByLabelText('Celular')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/me/logout'))).toBe(true)
+    expect(calls.every((c) => !c.headers.has('Authorization'))).toBe(true)
   })
 
   it('cancela com confirmação e avisa quando conta como falta', async () => {
     const user = userEvent.setup()
-    localStorage.setItem('agenda.customer.barbearia-teste', 'tok')
     const calls = mockApi({
       'GET /api/public/barbearia-teste': () => ({ body: INFO }),
+      'GET /api/public/barbearia-teste/me': () => ME,
       'GET /api/public/barbearia-teste/me/appointments': () => ({ body: [APPOINTMENT] }),
       'POST /api/public/barbearia-teste/me/appointments/appt-1/cancel': () => ({ body: { countedAsAbsence: true } }),
     })
@@ -191,15 +203,57 @@ describe('área do cliente', () => {
     expect(calls.find((c) => c.path.endsWith('/cancel'))).toBeTruthy()
   })
 
-  it('volta ao pedido de celular quando o token expirou', async () => {
-    localStorage.setItem('agenda.customer.barbearia-teste', 'velho')
+  it('volta ao pedido de celular quando a sessão expirou', async () => {
     mockApi({
       'GET /api/public/barbearia-teste': () => ({ body: INFO }),
+      'GET /api/public/barbearia-teste/me': () => ME,
       'GET /api/public/barbearia-teste/me/appointments': () => ({ status: 401, body: { error: 'Não autenticado' } }),
     })
     renderApp(bookingApp(), '/b/barbearia-teste/meus-agendamentos')
     expect(await screen.findByLabelText('Celular')).toBeInTheDocument()
-    await waitFor(() => expect(localStorage.getItem('agenda.customer.barbearia-teste')).toBeNull())
+  })
+})
+
+describe('cliente já identificado', () => {
+  const CONFIRMED = { status: 201, body: { appointmentId: 'appt-1', professionalId: 'pro-joao', startAt: SLOT.startAt, holdExpiresAt: null, confirmed: true, customerToken: 'tok' } }
+
+  async function pickSlot(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: /Corte/ }))
+    await user.click(await screen.findByRole('button', { name: /Qualquer profissional/ }))
+    await user.click(await screen.findByRole('button', { name: 'Ver horário' }))
+    await user.click(await screen.findByRole('button', { name: 'Escolher este horário' }))
+  }
+
+  it('reserva direto, sem pedir dados nem código', async () => {
+    const user = userEvent.setup()
+    const calls = mockApi({
+      'GET /api/public/barbearia-teste': () => ({ body: INFO }),
+      'GET /api/public/barbearia-teste/me': () => ME,
+      'GET /api/public/barbearia-teste/availability': () => ({ body: { available: true, exact: SLOT, suggestions: [] } }),
+      'POST /api/public/barbearia-teste/appointments': () => CONFIRMED,
+    })
+    renderApp(bookingApp(), '/b/barbearia-teste')
+    await pickSlot(user)
+    expect(await screen.findByText('Agendamento confirmado!')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST')!.body).not.toHaveProperty('name')
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('reserva pelo formulário que já volta confirmada não pede código', async () => {
+    const user = userEvent.setup()
+    mockApi({
+      'GET /api/public/barbearia-teste': () => ({ body: INFO }),
+      'GET /api/public/barbearia-teste/me': () => ANON,
+      'GET /api/public/barbearia-teste/availability': () => ({ body: { available: true, exact: SLOT, suggestions: [] } }),
+      'POST /api/public/barbearia-teste/appointments': () => CONFIRMED,
+    })
+    renderApp(bookingApp(), '/b/barbearia-teste')
+    await pickSlot(user)
+    await user.type(await screen.findByLabelText('Nome'), 'Maria Cliente')
+    await user.type(screen.getByLabelText('E-mail'), 'maria@teste.com')
+    await user.type(screen.getByLabelText(/Celular/), '15999990003')
+    await user.click(screen.getByRole('button', { name: /Reservar/ }))
+    expect(await screen.findByText('Agendamento confirmado!')).toBeInTheDocument()
   })
 })
 
@@ -215,13 +269,16 @@ describe('login do painel', () => {
     expect(localStorage.getItem('agenda.staff.token')).toBeNull()
   })
 
-  it('guarda o token ao entrar', async () => {
+  it('entra sem guardar token nem enviar Authorization', async () => {
     const user = userEvent.setup()
-    mockApi({ 'POST /api/auth/login': () => ({ body: { token: 'jwt', userId: 'u', tenantId: 't', role: 'OWNER', name: null } }) })
+    const calls = mockApi({ 'POST /api/auth/login': () => ({ body: { token: 'jwt', userId: 'u', tenantId: 't', role: 'OWNER', name: null } }) })
     renderApp(bookingApp(), '/painel/login')
     await user.type(await screen.findByLabelText('E-mail'), 'dono@teste.com')
     await user.type(screen.getByLabelText('Senha'), 'senha-forte-123')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
-    await waitFor(() => expect(localStorage.getItem('agenda.staff.token')).toBe('jwt'))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/auth/login')).toBe(true))
+    await waitFor(() => expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument())
+    expect(localStorage.length).toBe(0)
+    expect(calls.every((c) => !c.headers.has('Authorization') && c.credentials === 'same-origin')).toBe(true)
   })
 })

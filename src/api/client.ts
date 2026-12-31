@@ -1,8 +1,3 @@
-// Em produção a API é sempre same-origin (/api pelo proxy); VITE_API_URL só vale no dev e nos testes.
-export const BASE: string = import.meta.env.DEV
-  ? ((import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8080')
-  : ''
-
 /** Erro devolvido pela API (ou falha de conexão, com status 0). */
 export class ApiError extends Error {
   status: number
@@ -16,18 +11,18 @@ export class ApiError extends Error {
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
-  token?: string | null
   signal?: AbortSignal
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {}
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
-  if (options.token) headers.Authorization = `Bearer ${options.token}`
 
   let response: Response
   try {
-    response = await fetch(BASE + path, {
+    // Sempre same-origin (/api pelo proxy): é o que faz o navegador enviar o cookie de sessão.
+    response = await fetch(path, {
+      credentials: 'same-origin',
       method: options.method ?? 'GET',
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -48,7 +43,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
   if (!response.ok) {
     const message = (data as { error?: string } | undefined)?.error
-    throw new ApiError(response.status, message ?? `Algo deu errado (código ${response.status}). Tente novamente.`)
+    const fallback = response.status === 403
+      ? 'Acesso bloqueado. Recarregue a página e tente de novo.'
+      : `Algo deu errado (código ${response.status}). Tente novamente.`
+    throw new ApiError(response.status, message ?? fallback)
   }
   return data as T
 }

@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
 import { authApi, tenantApi } from '../api/staff'
-import { staffSession } from '../api/session'
+import { ApiError } from '../api/client'
+import { UNAUTHORIZED } from '../api/session'
 import type { MeResponse, Tenant } from '../api/types'
 import { ErrorNote, Spinner } from '../components/ui/feedback'
+import { useToast } from '../components/ui/Toast'
 
 interface AuthValue {
   me: MeResponse
@@ -22,34 +24,72 @@ export function useAuth(): AuthValue {
   return ctx
 }
 
-export function useStaffToken(): string | null {
-  return useSyncExternalStore(staffSession.subscribe, staffSession.get)
+/** Quem está logado, segundo o servidor: `null` sem sessão, `undefined` enquanto pergunta. */
+export function useSession() {
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: async () => {
+      try {
+        return await authApi.me()
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return null
+        throw e
+      }
+    },
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
 }
 
 /** Protege as rotas do painel: sem login volta para a tela de entrada; com login carrega o usuário e o estabelecimento. */
 export function RequireAuth({ children }: { children?: ReactNode }) {
-  const token = useStaffToken()
   const queryClient = useQueryClient()
-  const me = useQuery({ queryKey: ['me', token], queryFn: authApi.me, enabled: !!token, retry: false, staleTime: 5 * 60_000 })
-  const tenant = useQuery({ queryKey: ['tenant', token], queryFn: tenantApi.get, enabled: !!token, retry: false, staleTime: 5 * 60_000 })
+  const toast = useToast()
+  const me = useSession()
+  const tenant = useQuery({ queryKey: ['tenant'], queryFn: tenantApi.get, enabled: me.data !== null, retry: false, staleTime: 5 * 60_000 })
 
-  const logout = useCallback(() => {
-    staffSession.clear()
-    queryClient.clear()
+  /** Deixa marcado que não há ninguém logado. */
+  const drop = useCallback(async () => {
+    // um /me ainda no ar não pode responder depois e "relogar" a tela
+    await queryClient.cancelQueries({ queryKey: ['me'] })
+    queryClient.setQueryData(['me'], null)
   }, [queryClient])
+
+  // Sem sessão, esquece os dados carregados. Depois do render, para nenhuma consulta montada buscar de novo.
+  useEffect(() => {
+    if (me.data === null) queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+  }, [me.data, queryClient])
+
+  useEffect(() => {
+    window.addEventListener(UNAUTHORIZED, drop)
+    return () => window.removeEventListener(UNAUTHORIZED, drop)
+  }, [drop])
+
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout()
+      await drop()
+    } catch (e) {
+      // o cookie continua valendo: não dá para fingir que saiu
+      toast.error(e)
+    }
+  }, [drop, toast])
 
   const switchTenant = useCallback(async (tenantId: string) => {
-    const { token } = await authApi.switchTenant(tenantId)
-    queryClient.clear()
-    staffSession.set(token)
-  }, [queryClient])
+    try {
+      await authApi.switchTenant(tenantId)
+      await queryClient.resetQueries()
+    } catch (e) {
+      toast.error(e)
+    }
+  }, [queryClient, toast])
 
   const value = useMemo<AuthValue | null>(
     () => (me.data && tenant.data ? { me: me.data, tenant: tenant.data, logout, switchTenant } : null),
     [me.data, tenant.data, logout, switchTenant],
   )
 
-  if (!token) return <Navigate to="/painel/login" replace />
+  if (me.data === null) return <Navigate to="/painel/login" replace />
   if (me.isError || tenant.isError) {
     return (
       <main className="mx-auto max-w-md px-5 py-16">

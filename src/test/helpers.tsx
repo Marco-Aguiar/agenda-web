@@ -11,11 +11,11 @@ type Handler = (url: URL, init: RequestInit) => { status?: number; body?: unknow
 
 /** Simula o backend: cada rota devolve o que o teste definir. Rotas sem handler devolvem 404. */
 export function mockApi(routes: Record<string, Handler>) {
-  const calls: { method: string; path: string; body: unknown }[] = []
+  const calls: { method: string; path: string; body: unknown; headers: Headers; credentials?: RequestCredentials }[] = []
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-    const url = new URL(String(input))
+    const url = new URL(String(input), 'http://localhost')
     const method = init.method ?? 'GET'
-    calls.push({ method, path: url.pathname + url.search, body: init.body ? JSON.parse(String(init.body)) : undefined })
+    calls.push({ method, path: url.pathname + url.search, body: init.body ? JSON.parse(String(init.body)) : undefined, headers: new Headers(init.headers), credentials: init.credentials })
     const handler = routes[`${method} ${url.pathname}`]
     const result = handler ? handler(url, init) : { status: 404, body: { error: 'Rota não simulada' } }
     const status = result.status ?? 200
@@ -37,7 +37,6 @@ export function renderApp(ui: ReactNode, route: string) {
 
 /** Renderiza uma tela do painel já autenticada no papel informado. */
 export function renderStaff(role: StaffRole, page: ReactNode, routes: Record<string, Handler>, path = '/x', pattern = '/x') {
-  localStorage.setItem('agenda.staff.token', 'tok')
   const calls = mockApi({
     'GET /api/auth/me': () => ({ body: { userId: 'u1', tenantId: 't1', role, name: 'Zé', email: 'ze@t.com', professionalId: 'p1' } }),
     'GET /api/tenant': () => ({ body: { id: 't1', slug: 'b', name: 'B', timezone: 'America/Sao_Paulo' } }),

@@ -6,7 +6,7 @@ export type Role = StaffRole | 'CUSTOMER'
 /** Vínculo resumido do usuário com um tenant (usado em MeResponse.tenants quando backend suportar multi-tenant). */
 export interface TenantRef { id: string; slug: string; name: string; logoUrl: string | null; role: StaffRole }
 
-export interface AuthResponse { token: string; userId: string; tenantId: string; role: Role; name: string | null }
+export interface AuthResponse { userId: string; tenantId: string; role: Role; name: string | null }
 export interface MeResponse {
   userId: string
   tenantId: string
@@ -122,12 +122,13 @@ export interface SlotView { professionalId: string; professionalName: string; st
 export interface AvailabilityResponse { available: boolean; exact: SlotView | null; suggestions: SlotView[] }
 /** Sem professionalId o rodízio decide quem atende. */
 export interface HoldRequest { itemId: string; professionalId?: string | null; at: string; name?: string; email?: string; phone?: string }
-export interface HoldResponse { appointmentId: string; professionalId: string; startAt: string; holdExpiresAt: string | null; confirmed: boolean; customerToken: string | null }
+export interface HoldResponse { appointmentId: string; professionalId: string; startAt: string; holdExpiresAt: string | null; confirmed: boolean }
 export interface PublicAppointment {
   id: string; status: AppointmentStatus; startAt: string; endAt: string
   professionalId: string; professionalName: string; serviceId: string; serviceName: string; priceCents: number
 }
-export interface ConfirmResponse { token: string; appointment: PublicAppointment }
+export interface ConfirmResponse { appointment: PublicAppointment }
+export interface CustomerIdentity { customerId: string; name: string }
 export interface RescheduleRequest { at: string; professionalId?: string | null; anyProfessional?: boolean }
 
 // ---- Rodízio e reativação (painel)

@@ -12,7 +12,6 @@ const TENANT = {
 }
 
 function setupAuth(role: StaffRole) {
-  localStorage.setItem('agenda.staff.token', 'tok')
   mockApi({
     'GET /api/auth/me': () => ({ body: { userId: 'u1', tenantId: 't1', role, name: 'Zé', email: 'ze@t.com', professionalId: null } }),
     'GET /api/tenant': () => ({ body: TENANT }),
@@ -35,12 +34,16 @@ function renderPanel(route: string) {
 }
 
 describe('RequireAuth', () => {
-  it('sem token → redireciona para login', () => {
+  it('sem sessão → redireciona para login', async () => {
+    mockApi({
+      'GET /api/auth/me': () => ({ status: 401, body: { error: 'Não autenticado' } }),
+      'GET /api/tenant': () => ({ status: 401, body: { error: 'Não autenticado' } }),
+    })
     renderPanel('/painel')
-    expect(screen.getByText('login')).toBeInTheDocument()
+    expect(await screen.findByText('login')).toBeInTheDocument()
   })
 
-  it('com token válido → renderiza painel', async () => {
+  it('com sessão válida → renderiza painel', async () => {
     setupAuth('OWNER')
     renderPanel('/painel')
     await waitFor(() => expect(screen.getByText('agenda')).toBeInTheDocument())

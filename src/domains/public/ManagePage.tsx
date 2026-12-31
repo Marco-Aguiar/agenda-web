@@ -4,7 +4,6 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../api/client'
-import { customerSession } from '../../api/session'
 import { publicApi } from '../../api/public'
 import type { PublicAppointment, SlotView } from '../../api/types'
 import { Button } from '../../components/ui/Button'
@@ -17,15 +16,33 @@ import { maskPhone, money } from '../../lib/format'
 import { whenShort } from '../../lib/time'
 import { SlotPicker } from './SlotPicker'
 import { usePublic } from './PublicShell'
+import { useCustomer } from './useCustomer'
 
 /** Área do cliente: ver, cancelar e remarcar. Para entrar, o cliente confirma o celular com um código. */
 export function ManagePage() {
   const { slug } = usePublic()
-  const [token, setToken] = useState<string | null>(() => customerSession.get(slug))
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const customer = useCustomer(slug)
 
-  function logout() {
-    customerSession.clear(slug)
-    setToken(null)
+  /** Sessão acabou (401) ou a pessoa saiu: volta a pedir o celular. */
+  function forget() {
+    queryClient.setQueryData(['customer-me', slug], null)
+    queryClient.removeQueries({ queryKey: ['my-appointments', slug] })
+  }
+
+  async function logout() {
+    try {
+      await publicApi.logout(slug)
+      forget()
+    } catch (e) {
+      toast.error(e)
+    }
+  }
+
+  async function identified() {
+    queryClient.removeQueries({ queryKey: ['my-appointments', slug] })
+    await queryClient.invalidateQueries({ queryKey: ['customer-me', slug] })
   }
 
   return (
@@ -34,12 +51,15 @@ export function ManagePage() {
         <ArrowLeft className="size-4" aria-hidden /> Voltar para o agendamento
       </Link>
       <h1 className="text-2xl font-extrabold">Meus agendamentos</h1>
-      {token ? <List token={token} onExpired={logout} onLogout={logout} /> : <Access onToken={(t) => { customerSession.set(slug, t); setToken(t) }} />}
+      {customer.isPending ? <MyAppointmentsSkeleton />
+        : customer.isError ? <ErrorNote error={customer.error} onRetry={() => customer.refetch()} />
+        : customer.data ? <List onExpired={forget} onLogout={logout} />
+        : <Access onIdentified={identified} />}
     </div>
   )
 }
 
-function Access({ onToken }: { onToken: (token: string) => void }) {
+function Access({ onIdentified }: { onIdentified: () => Promise<void> }) {
   const { slug } = usePublic()
   const [phone, setPhone] = useState('')
   const [code, setCode] = useState('')
@@ -65,7 +85,8 @@ function Access({ onToken }: { onToken: (token: string) => void }) {
     e.preventDefault()
     setLoading(true); setFailure(null)
     try {
-      onToken((await publicApi.accessToken(slug, phone, code)).token)
+      await publicApi.accessToken(slug, phone, code)
+      await onIdentified()
     } catch (error) {
       setFailure(error)
     } finally {
@@ -97,7 +118,7 @@ function Access({ onToken }: { onToken: (token: string) => void }) {
   )
 }
 
-function List({ token, onExpired, onLogout }: { token: string; onExpired: () => void; onLogout: () => void }) {
+function List({ onExpired, onLogout }: { onExpired: () => void; onLogout: () => void }) {
   const { slug, info } = usePublic()
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -105,14 +126,18 @@ function List({ token, onExpired, onLogout }: { token: string; onExpired: () => 
   const [toReschedule, setToReschedule] = useState<PublicAppointment | null>(null)
   const [busy, setBusy] = useState(false)
 
+  function fail(e: unknown) {
+    if (e instanceof ApiError && e.status === 401) onExpired()
+  }
+
   const key = ['my-appointments', slug]
   const query = useQuery({
     queryKey: key,
     queryFn: async () => {
       try {
-        return await publicApi.myAppointments(slug, token)
+        return await publicApi.myAppointments(slug)
       } catch (e) {
-        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) onExpired()
+        fail(e)
         throw e
       }
     },
@@ -123,11 +148,12 @@ function List({ token, onExpired, onLogout }: { token: string; onExpired: () => 
     if (!toCancel) return
     setBusy(true)
     try {
-      const result = await publicApi.cancel(slug, token, toCancel.id)
+      const result = await publicApi.cancel(slug, toCancel.id)
       toast.success(result.countedAsAbsence ? 'Cancelado. Como foi fora da antecedência mínima, conta como falta.' : 'Agendamento cancelado.')
       setToCancel(null)
       await queryClient.invalidateQueries({ queryKey: key })
     } catch (e) {
+      fail(e)
       toast.error(e)
     } finally {
       setBusy(false)
@@ -137,11 +163,12 @@ function List({ token, onExpired, onLogout }: { token: string; onExpired: () => 
   async function reschedule(appointment: PublicAppointment, slot: SlotView) {
     setBusy(true)
     try {
-      await publicApi.reschedule(slug, token, appointment.id, { at: slot.localStart, professionalId: slot.professionalId })
+      await publicApi.reschedule(slug, appointment.id, { at: slot.localStart, professionalId: slot.professionalId })
       toast.success('Agendamento remarcado.')
       setToReschedule(null)
       await queryClient.invalidateQueries({ queryKey: key })
     } catch (e) {
+      fail(e)
       toast.error(e)
     } finally {
       setBusy(false)

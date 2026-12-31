@@ -1,5 +1,5 @@
 import { ApiError, request } from './client'
-import { staffSession } from './session'
+import { UNAUTHORIZED } from './session'
 import type {
   Appointment, AppNotification, AuthResponse, BusinessHour, CatalogItem, CreateManagerRequest,
   CreateManualAppointmentRequest, CreateOwnProfessionalRequest, CreateProfessionalRequest, Customer,
@@ -8,12 +8,12 @@ import type {
   UpdateProfessionalRequest, UpdateTenantRequest, WorkWindow,
 } from './types'
 
-/** Chamada autenticada do painel. 401 encerra a sessão; 403 relançado para tratamento local. */
+/** Chamada autenticada do painel. 401 avisa que a sessão acabou; 403 relançado para tratamento local. */
 async function staff<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
   try {
-    return await request<T>(path, { method, body, token: staffSession.get() })
+    return await request<T>(path, { method, body })
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401 && !new URLSearchParams(window.location.search).has('google_connected')) staffSession.clear()
+    if (e instanceof ApiError && e.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED))
     throw e
   }
 }
@@ -28,12 +28,13 @@ export const authApi = {
   login: (email: string, password: string) =>
     request<AuthResponse>('/api/auth/login', { method: 'POST', body: { email, password } }),
   me: () => staff<MeResponse>('/api/auth/me'),
+  logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
   forgotPassword: (email: string) =>
     request<void>('/api/auth/forgot-password', { method: 'POST', body: { email } }),
   resetPassword: (token: string, newPassword: string) =>
     request<void>('/api/auth/reset-password', { method: 'POST', body: { token, newPassword } }),
   switchTenant: (tenantId: string) =>
-    staff<{ token: string }>('/api/auth/switch-tenant', 'POST', { tenantId }),
+    staff<void>('/api/auth/switch-tenant', 'POST', { tenantId }),
   managers: () => staff<Manager[]>('/api/auth/managers'),
   createManager: (body: CreateManagerRequest) => staff<Manager>('/api/auth/managers', 'POST', body),
   setManagerActive: (id: string, active: boolean) =>
