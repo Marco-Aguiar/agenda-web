@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkPermission } from '../auth/usePermission'
 import type { Action } from '../auth/usePermission'
 
-const ACTIONS: Action[] = ['panel:manage', 'professional:deactivate', 'tenant:write']
+const ACTIONS: Action[] = ['panel:manage', 'professional:deactivate', 'tenant:write', 'commission:write', 'payment:correct']
 
 describe('checkPermission', () => {
   it.each(ACTIONS)('OWNER pode tudo — %s', (action) => {
@@ -13,7 +13,7 @@ describe('checkPermission', () => {
     expect(checkPermission('MANAGER', 'panel:manage')).toBe(true)
   })
 
-  it.each(['professional:deactivate', 'tenant:write'] as Action[])('MANAGER não pode — %s', (action) => {
+  it.each(['professional:deactivate', 'tenant:write', 'commission:write'] as Action[])('MANAGER não pode — %s', (action) => {
     expect(checkPermission('MANAGER', action)).toBe(false)
   })
 

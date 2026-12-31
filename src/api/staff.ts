@@ -3,7 +3,7 @@ import { staffSession } from './session'
 import type {
   Appointment, AppNotification, AuthResponse, BusinessHour, CatalogItem, CreateManagerRequest,
   CreateManualAppointmentRequest, CreateOwnProfessionalRequest, CreateProfessionalRequest, Customer,
-  ExceptionRequest, Manager, MeResponse, Offer, Professional, ReminderRule,
+  CustomerSummary, ExceptionRequest, FinanceReport, Manager, PaymentInput, MeResponse, Offer, Professional, ReminderRule,
   RescheduleManualAppointmentRequest, ScheduleException, SignupRequest, Tenant,
   UpdateProfessionalRequest, UpdateTenantRequest, WorkWindow,
 } from './types'
@@ -63,6 +63,8 @@ export const professionalApi = {
   create: (body: CreateProfessionalRequest) => staff<Professional>('/api/professionals', 'POST', body),
   createOwn: (body: CreateOwnProfessionalRequest = {}) => staff<Professional>('/api/professionals/me', 'POST', body),
   update: (id: string, body: UpdateProfessionalRequest) => staff<Professional>(`/api/professionals/${id}`, 'PUT', body),
+  saveCommission: (id: string, commissionPercent: number) =>
+    staff<Professional>(`/api/professionals/${id}/commission`, 'PUT', { commissionPercent }),
   windows: (id: string) => staff<WorkWindow[]>(`/api/professionals/${id}/work-windows`),
   saveWindows: (id: string, windows: WorkWindow[]) => staff<WorkWindow[]>(`/api/professionals/${id}/work-windows`, 'PUT', windows),
   exceptions: (id: string, from: string, to: string) =>
@@ -76,7 +78,10 @@ export const professionalApi = {
 export const appointmentApi = {
   agenda: (from: string, to: string, professionalId?: string) =>
     staff<Appointment[]>(`/api/appointments?from=${from}&to=${to}${professionalId ? `&professionalId=${professionalId}` : ''}`),
-  complete: (id: string) => staff<Appointment>(`/api/appointments/${id}/complete`, 'POST'),
+  /** Sem pagamento, o atendimento fica concluído com pagamento pendente. */
+  complete: (id: string, payment?: PaymentInput) =>
+    staff<Appointment>(`/api/appointments/${id}/complete`, 'POST', payment && { attended: true, ...payment }),
+  savePayment: (id: string, payment: PaymentInput) => staff<Appointment>(`/api/appointments/${id}/payment`, 'PUT', payment),
   noShow: (id: string) => staff<Appointment>(`/api/appointments/${id}/no-show`, 'POST'),
   cancel: (id: string) => staff<Appointment>(`/api/appointments/${id}/cancel`, 'POST'),
   createManual: (body: CreateManualAppointmentRequest) =>
@@ -85,10 +90,19 @@ export const appointmentApi = {
     staff<Appointment>(`/api/appointments/${id}/reschedule`, 'POST', body),
 }
 
+export const HISTORY_PAGE_SIZE = 20
+
 export const customerApi = {
   list: (search: string, page = 0) => staff<Customer[]>(`/api/customers?search=${encodeURIComponent(search)}&page=${page}&size=30`),
   block: (id: string) => staff<Customer>(`/api/customers/${id}/block`, 'POST'),
   unblock: (id: string) => staff<Customer>(`/api/customers/${id}/unblock`, 'POST'),
+  summary: (id: string) => staff<CustomerSummary>(`/api/customers/${id}/summary`),
+  history: (id: string, page = 0) => staff<Appointment[]>(`/api/customers/${id}/appointments?page=${page}&size=${HISTORY_PAGE_SIZE}`),
+}
+
+export const financeApi = {
+  report: (from: string, to: string, professionalId?: string) =>
+    staff<FinanceReport>(`/api/finance/report?from=${from}&to=${to}${professionalId ? `&professionalId=${professionalId}` : ''}`),
 }
 
 export const notificationApi = {

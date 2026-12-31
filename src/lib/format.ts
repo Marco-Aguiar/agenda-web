@@ -7,7 +7,9 @@ export function money(cents: number): string {
 export function reaisToCents(text: string): number | null {
   const cleaned = text.replace(/[^\d,.-]/g, '')
   if (!cleaned) return null
-  const normalized = cleaned.includes(',') ? cleaned.replace(/\./g, '').replace(',', '.') : cleaned
+  // Sem vírgula, ponto seguido de 3 dígitos é milhar ("1.000" = mil reais); senão é decimal ("40.5").
+  const thousands = cleaned.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(cleaned)
+  const normalized = thousands ? cleaned.replace(/\./g, '').replace(',', '.') : cleaned
   const value = Number(normalized)
   if (!Number.isFinite(value) || value < 0) return null
   return Math.round(value * 100)

@@ -15,6 +15,7 @@ import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui
 import { useToast } from '../../components/ui/Toast'
 import { formatPhone, whatsappLink } from '../../lib/format'
 import { useDebounced } from '../../lib/useDebounced'
+import { CustomerRecord } from './CustomerRecord'
 
 export const LEVELS: Record<AbsenceLevel, { label: string; tone: Tone }> = {
   NOVO_CLIENTE: { label: 'Novo cliente', tone: 'info' },
@@ -33,6 +34,8 @@ export function CustomersPage() {
   const [search, setSearch] = useState('')
   const term = useDebounced(search.trim())
   const [target, setTarget] = useState<{ customer: Customer; block: boolean } | null>(null)
+
+  const [opened, setOpened] = useState<Customer | null>(null)
 
   const query = useInfiniteQuery({
     queryKey: ['customers', tenantId, term],
@@ -93,7 +96,8 @@ export function CustomersPage() {
                   </div>
                   <a href={whatsappLink(c.phone)} target="_blank" rel="noreferrer" className="text-sm font-medium text-tonic underline">{formatPhone(c.phone)}</a>
                   <p className="text-sm text-muted">{c.absenceCount === 0 ? 'Nenhuma falta' : c.absenceCount === 1 ? '1 falta' : `${c.absenceCount} faltas`}</p>
-                  <div className="mt-3">
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => setOpened(c)}>Ver ficha</Button>
                     {c.blocked
                       ? <Button size="sm" variant="secondary" onClick={() => setTarget({ customer: c, block: false })}>Desbloquear</Button>
                       : <Button size="sm" variant="ghost" onClick={() => setTarget({ customer: c, block: true })}>Bloquear</Button>}
@@ -109,6 +113,8 @@ export function CustomersPage() {
           )}
         </>
       ))}
+
+      {opened && <CustomerRecord customer={opened} onClose={() => setOpened(null)} />}
 
       <ConfirmDialog
         open={!!target} title={target?.block ? 'Bloquear este cliente?' : 'Desbloquear este cliente?'}

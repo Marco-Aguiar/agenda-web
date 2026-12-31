@@ -95,8 +95,55 @@ function ProfileTab({ id, own = false }: { id: string; own?: boolean }) {
         )}
         <Button type="submit" loading={save.isPending}>Salvar perfil</Button>
       </form>
+      {can('panel:manage') && pro.data && <CommissionSection id={id} current={pro.data.commissionPercent} />}
       {own && <GoogleCalendarSection />}
     </div>
+  )
+}
+
+/** Só o dono edita; o gerente apenas vê. */
+function CommissionSection({ id, current }: { id: string; current: number }) {
+  const { me } = useAuth()
+  const { can } = usePermission()
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const [text, setText] = useState(String(current).replace('.', ','))
+  const [error, setError] = useState<string>()
+
+  const save = useMutation({
+    mutationFn: (percent: number) => professionalApi.saveCommission(id, percent),
+    onSuccess: () => {
+      toast.success('Comissão salva. Vale para os próximos pagamentos confirmados.')
+      queryClient.invalidateQueries({ queryKey: ['professional', me.tenantId, id] })
+      queryClient.invalidateQueries({ queryKey: ['professionals', me.tenantId] })
+    },
+    onError: toast.error,
+  })
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    const value = /^\d{1,3}([.,]\d{1,2})?$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN
+    const valid = value <= 100
+    setError(valid ? undefined : 'Informe um número de 0 a 100, com até 2 casas')
+    if (valid) save.mutate(value)
+  }
+
+  return (
+    <section className="flex max-w-md flex-col gap-3">
+      <h2 className="text-lg font-bold">Comissão</h2>
+      {current === 0 && (
+        <p className="rounded-xl bg-brass-soft px-4 py-3 text-sm">Comissão em 0%: o pagamento confirmado vai 100% para a casa.</p>
+      )}
+      {can('commission:write') ? (
+        <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
+          <TextField label="Percentual do profissional (%)" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} error={error}
+            hint="Pagamentos já confirmados não mudam." />
+          <Button type="submit" loading={save.isPending}>Salvar comissão</Button>
+        </form>
+      ) : (
+        <p className="text-[15px]">{current.toLocaleString('pt-BR')}% (só o dono altera)</p>
+      )}
+    </section>
   )
 }
 

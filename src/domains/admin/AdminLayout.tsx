@@ -6,6 +6,7 @@ import {
   Settings,
   UserCog,
   Users,
+  Wallet,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { useEffect } from 'react'
@@ -47,6 +48,8 @@ export function AdminLayout() {
       ]
     : []
 
+  const finance: NavItem = { to: '/painel/financeiro', label: 'Financeiro', icon: Wallet }
+
   const items: NavItem[] = can('panel:manage')
     ? [
         {
@@ -55,6 +58,7 @@ export function AdminLayout() {
           icon: CalendarDays,
           end: true,
         },
+        finance,
         {
           to: '/painel/primeiros-passos',
           label: 'Primeiros passos',
@@ -89,6 +93,7 @@ export function AdminLayout() {
           icon: CalendarDays,
           end: true,
         },
+        finance,
         {
           to: '/painel/clientes',
           label: 'Clientes',
@@ -196,10 +201,8 @@ export function AdminLayout() {
 
         <nav
           aria-label="Principal"
-          className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pt-1 shadow-[0_-1px_12px_0_rgb(0_0_0/0.06)] lg:hidden"
-          style={{
-            gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`,
-          }}
+          // Com até 8 itens não cabe no celular: a barra rola para o lado.
+          className="safe-bottom fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-line bg-surface pt-1 shadow-[0_-1px_12px_0_rgb(0_0_0/0.06)] lg:hidden"
         >
           {items.map((item) => (
             <NavLink
@@ -208,14 +211,14 @@ export function AdminLayout() {
               end={item.end}
               className={({ isActive }) =>
                 clsx(
-                  'flex min-w-0 flex-col items-center justify-center gap-0.5 py-2 text-xs font-medium transition-colors duration-150',
+                  'flex min-w-[4.75rem] flex-1 basis-0 flex-col items-center justify-center gap-0.5 py-2 text-xs font-medium transition-colors duration-150',
                   isActive ? 'text-brand font-semibold' : 'text-muted',
                 )
               }
             >
               <item.icon className="size-5 shrink-0" aria-hidden />
 
-              <span className="truncate px-0.5">
+              <span className="w-full truncate px-0.5 text-center">
                 {item.label}
               </span>
             </NavLink>

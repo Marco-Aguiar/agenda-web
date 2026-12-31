@@ -105,6 +105,12 @@ export function TeamPage() {
 
       {query.isPending && <TeamSkeleton />}
       {query.isError && <ErrorNote error={query.error} onRetry={() => query.refetch()} />}
+      {query.data?.some((p) => p.commissionPercent === 0) && (
+        <p className="mb-3 rounded-xl bg-brass-soft px-4 py-3 text-sm">
+          Há profissional com comissão 0%: os pagamentos confirmados dele vão 100% para a casa.
+          {me.role === 'OWNER' ? ' Abra o profissional, na aba Perfil, para ajustar.' : ' Só o dono pode ajustar.'}
+        </p>
+      )}
       {query.data && (query.data.length === 0 ? (
         <EmptyState title="Nenhum profissional ainda" action={<Button onClick={() => setOpen(true)}>Cadastrar o primeiro</Button>}>
           Cadastre quem atende os clientes. Se você mesmo atende, use o botão “Eu também atendo” com o seu login de dono.
@@ -121,7 +127,7 @@ export function TeamPage() {
                     {!p.active && <Badge tone="neutral">Inativo</Badge>}
                   </div>
                   <p className="text-sm text-muted">{p.email}</p>
-                  <p className="text-sm text-muted">Grade de {p.slotStepMin} min</p>
+                  <p className="text-sm text-muted">Grade de {p.slotStepMin} min · Comissão {p.commissionPercent.toLocaleString('pt-BR')}%</p>
                 </div>
                 <ChevronRight className="size-5 text-muted" aria-hidden />
               </Link>

@@ -15,8 +15,10 @@ Em `/b/<slug>/meus-agendamentos` o cliente confirma o celular por código e vê,
 
 | Tela | Dono | Profissional |
 |---|---|---|
-| Agenda do dia (concluir, faltou, cancelar, abrir WhatsApp do cliente) | todos os profissionais | só a própria |
-| Clientes (nível de faltas, bloquear e desbloquear) | todos | só os atendidos por ele |
+| Agenda do dia (concluir com pagamento, confirmar pendente, faltou, cancelar, WhatsApp) | todos os profissionais; corrige pagamento | só a própria; não corrige pago |
+| Financeiro (recebido, partes, ticket médio, por profissional e forma) | todos, com filtro | só o próprio |
+| Comissão de cada profissional (Equipe → Perfil) | dono edita; gerente só vê | |
+| Clientes (ficha com histórico e gasto, faltas, bloquear e desbloquear) | todos | só os atendidos por ele |
 | Equipe (cadastrar profissionais, horários, folgas, serviços e preços) | sim | |
 | Meus horários (janela de trabalho, folgas e feriados, serviços e preços) | | sim |
 | Serviços e combos | sim | |

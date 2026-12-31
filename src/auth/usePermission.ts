@@ -5,11 +5,15 @@ export type Action =
   | 'panel:manage'            // OWNER, MANAGER — acessa painel owner
   | 'professional:deactivate' // OWNER — desativar profissional
   | 'tenant:write'            // OWNER — editar configurações do tenant
+  | 'commission:write'        // OWNER — percentual de comissão
+  | 'payment:correct'         // OWNER, MANAGER — corrigir pagamento já confirmado
 
 const RULES: Record<Action, StaffRole[]> = {
   'panel:manage': ['OWNER', 'MANAGER'],
   'professional:deactivate': ['OWNER'],
   'tenant:write': ['OWNER'],
+  'commission:write': ['OWNER'],
+  'payment:correct': ['OWNER', 'MANAGER'],
 }
 
 export function checkPermission(role: StaffRole, action: Action): boolean {

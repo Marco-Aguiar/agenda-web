@@ -118,3 +118,21 @@ export function zonedLocalToInstant(date: string, clock: string, timeZone: strin
   const shownAsUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'), get('second'))
   return new Date(guess + (guess - shownAsUtc)).toISOString()
 }
+
+/** "12/01/2027" */
+export function dayMonthYear(date: string): string {
+  return `${dayMonth(date)}/${date.slice(0, 4)}`
+}
+
+export type Period = 'today' | 'week' | 'month'
+
+/** Início e fim, inclusive. A semana vai de segunda a domingo. */
+export function periodRange(period: Period, today: string): { from: string; to: string } {
+  if (period === 'today') return { from: today, to: today }
+  if (period === 'week') {
+    const monday = addDays(today, -((weekdayOf(today) + 6) % 7))
+    return { from: monday, to: addDays(monday, 6) }
+  }
+  const [y, m] = today.split('-').map(Number)
+  return { from: `${today.slice(0, 7)}-01`, to: `${today.slice(0, 7)}-${new Date(Date.UTC(y, m, 0)).getUTCDate()}` }
+}

@@ -10,6 +10,7 @@ const SignupPage = lazy(() => import('./domains/admin/AuthPages').then((m) => ({
 const ForgotPasswordPage = lazy(() => import('./domains/admin/AuthPages').then((m) => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazy(() => import('./domains/admin/AuthPages').then((m) => ({ default: m.ResetPasswordPage })))
 const CatalogPage = lazy(() => import('./domains/admin/CatalogPage').then((m) => ({ default: m.CatalogPage })))
+const FinancePage = lazy(() => import('./domains/admin/FinancePage').then((m) => ({ default: m.FinancePage })))
 const CustomersPage = lazy(() => import('./domains/admin/CustomersPage').then((m) => ({ default: m.CustomersPage })))
 const OnboardingPage = lazy(() => import('./domains/admin/OnboardingPage').then((m) => ({ default: m.OnboardingPage })))
 const ProfessionalPage = lazy(() => import('./domains/admin/ProfessionalPage').then((m) => ({ default: m.ProfessionalPage })))
@@ -45,6 +46,7 @@ export default function App() {
           <Route element={<AdminLayout />}>
             <Route index element={<AgendaPage />} />
             <Route path="clientes" element={<CustomersPage />} />
+            <Route path="financeiro" element={<FinancePage />} />
             <Route path="minha-agenda" element={<ProfessionalPage own />} />
             <Route element={<RequireOwner />}>
               <Route path="primeiros-passos" element={<OnboardingPage />} />

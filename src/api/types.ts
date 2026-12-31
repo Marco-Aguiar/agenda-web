@@ -39,6 +39,7 @@ export interface CatalogItem { id: string; name: string; kind: ItemKind; active:
 
 export interface Professional {
   id: string; userId: string; displayName: string; email: string | null; bufferMin: number; slotStepMin: number; active: boolean
+  commissionPercent: number
 }
 export interface CreateProfessionalRequest { displayName: string; email: string; phone?: string; password: string }
 /** Dono que também atende: cria o próprio perfil profissional com o mesmo login. */
@@ -57,6 +58,32 @@ export interface Appointment {
   id: string; status: AppointmentStatus; startAt: string; endAt: string
   professionalId: string; professionalName: string; customerId: string; customerName: string; customerPhone: string
   serviceId: string; serviceName: string; priceCents: number; countsAsAbsence: boolean; source: 'LINK' | 'WHATSAPP' | 'PANEL'
+  /** null fora de COMPLETED; paidCents e paymentMethod só vêm quando PAID. */
+  paymentStatus: PaymentStatus | null; paidCents: number | null; paymentMethod: PaymentMethod | null
+}
+
+export type PaymentStatus = 'PENDING' | 'PAID'
+export type PaymentMethod = 'CASH' | 'PIX' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'OTHER'
+/** Dinheiro é sempre inteiro em centavos. */
+export interface PaymentInput { paidCents: number; paymentMethod: PaymentMethod }
+
+export interface FinanceTotals { receivedCents: number; paidCount: number }
+export interface ProfessionalTotals extends FinanceTotals {
+  professionalId: string; professionalName: string; professionalCents: number; houseCents: number; averageTicketCents: number
+}
+export interface MethodTotals extends FinanceTotals { paymentMethod: PaymentMethod }
+export interface FinanceReport {
+  from: string; to: string; professionalId: string | null
+  totalReceivedCents: number; totalProfessionalCents: number; totalHouseCents: number
+  paidCount: number; averageTicketCents: number
+  byProfessional: ProfessionalTotals[]; byMethod: MethodTotals[]
+}
+
+export interface TopService { serviceId: string; serviceName: string; count: number }
+export interface CustomerSummary {
+  customerId: string; completedVisits: number; paidVisits: number; pendingConfirmationVisits: number
+  noShows: number; lastVisitAt: string | null; totalSpentCents: number; averageTicketCents: number
+  topServices: TopService[]
 }
 
 /** Agendamento manual do painel (telefone/balcão). startAt é ISO instant, ex.: 2027-01-12T13:00:00Z. */
