@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { Check, Circle } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { professionalApi } from '../../api/staff'
 import type { ReadinessCode } from '../../api/types'
 import { useAuth } from '../../auth/AuthProvider'
 import { PageHeader } from '../../components/ui/feedback'
@@ -29,15 +31,15 @@ const STEPS: { code: ReadinessCode; title: string; text: string; to: string; cta
   },
   {
     code: 'WHATSAPP',
-    title: 'Conecte o WhatsApp',
-    text: 'Necessário para código de verificação, confirmações e lembretes automáticos.',
+    title: 'Conecte o WhatsApp do estabelecimento',
+    text: 'Em Ajustes, entre com a conta do Facebook do seu negócio e escolha o número. É por ele que os clientes recebem código de verificação, confirmações e lembretes.',
     to: '/painel/configuracoes',
     cta: 'Conectar WhatsApp',
   },
   {
     code: 'PROFESSIONAL_SETUP',
     title: 'Configure os profissionais para agendamento',
-    text: 'Pelo menos um profissional ativo precisa ter serviços, preços, duração e horários de atendimento configurados.',
+    text: 'Pelo menos um profissional ativo precisa ter serviços, preços, duração, horários de atendimento e a agenda definida.',
     to: '/painel/equipe',
     cta: 'Configurar profissionais',
   },
@@ -45,8 +47,10 @@ const STEPS: { code: ReadinessCode; title: string; text: string; to: string; cta
 
 /** Primeiros passos para o dono. Quem diz o que falta é a API (/api/tenant/readiness). */
 export function OnboardingPage() {
-  const { tenant } = useAuth()
+  const { me, tenant } = useAuth()
   const readiness = useReadiness()
+  const professionals = useQuery({ queryKey: ['professionals', me.tenantId], queryFn: professionalApi.list })
+  const noSource = professionals.data?.filter((p) => p.active && p.agendaSource === 'NONE') ?? []
   // sem resposta confiável, nenhum passo aparece como feito
   const missing = readiness.data?.missing
   const completed = missing ? STEPS.filter((step) => !missing.includes(step.code)).length : 0
@@ -104,6 +108,17 @@ export function OnboardingPage() {
               <p className="text-[15px] text-muted">
                 {step.text}
               </p>
+
+              {step.code === 'PROFESSIONAL_SETUP' && noSource.length > 0 && (
+                <div className="mt-2 rounded-lg bg-pole-soft p-3 text-sm text-pole">
+                  <p>Sem agenda definida, estes profissionais ficam fora do link público. Abra cada um e escolha uma opção na aba Perfil:</p>
+                  <ul className="mt-1 list-disc pl-5">
+                    {noSource.map((p) => (
+                      <li key={p.id}><Link to={`/painel/equipe/${p.id}`} className="font-semibold underline">{p.displayName}</Link></li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <Link
                 to={step.to}

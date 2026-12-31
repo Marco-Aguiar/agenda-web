@@ -14,6 +14,7 @@ import { maskPhone } from '../../lib/format'
 import { type DayRange, validateRanges } from '../../lib/ranges'
 import { PublicLinkCard } from './PublicLinkCard'
 import { WeeklyRangesEditor } from './WeeklyRangesEditor'
+import { useWhatsApp, WhatsAppSection } from './WhatsAppSection'
 
 export function SettingsPage() {
   const { tenant } = useAuth()
@@ -23,14 +24,13 @@ export function SettingsPage() {
 
   const [form, setForm] = useState({
     name: tenant.name, address: tenant.address ?? '', phone: tenant.phone ?? '', logoUrl: tenant.logoUrl ?? '',
-    whatsappPhoneId: tenant.whatsappPhoneId ?? '', minCancelNoticeMin: String(tenant.minCancelNoticeMin), autoCompleteHours: String(tenant.autoCompleteHours),
+    minCancelNoticeMin: String(tenant.minCancelNoticeMin), autoCompleteHours: String(tenant.autoCompleteHours),
   })
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
   const save = useMutation({
     mutationFn: () => tenantApi.update({
       name: form.name.trim(), address: form.address, phone: form.phone, logoUrl: form.logoUrl.trim(),
-      whatsappPhoneId: form.whatsappPhoneId.trim(),
       minCancelNoticeMin: Number(form.minCancelNoticeMin), autoCompleteHours: Number(form.autoCompleteHours),
     }),
     onSuccess: () => { toast.success('Ajustes salvos.'); queryClient.invalidateQueries({ queryKey: ['tenant'] }); queryClient.invalidateQueries({ queryKey: ['readiness'] }) },
@@ -48,6 +48,8 @@ export function SettingsPage() {
 
       <PublicLinkCard />
 
+      <WhatsAppSection />
+
       <fieldset disabled={!can('tenant:write')} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
       <form onSubmit={submit} className="mb-8 flex max-w-xl flex-col gap-4">
         <h2 className="text-lg font-bold">Dados do estabelecimento</h2>
@@ -61,13 +63,11 @@ export function SettingsPage() {
           hint="120 = 2 horas. Cancelar ou remarcar depois disso conta como falta para o cliente." />
         <TextField label="Concluir atendimentos esquecidos após (horas)" type="number" min={1} inputMode="numeric" value={form.autoCompleteHours} onChange={set('autoCompleteHours')}
           hint="Se ninguém marcar o atendimento como concluído ou falta, o sistema conclui sozinho depois desse tempo." />
-        <TextField label="Número do WhatsApp Business (ID da Meta)" value={form.whatsappPhoneId} onChange={set('whatsappPhoneId')}
-          hint="Deixe em branco enquanto o WhatsApp não estiver conectado. É o 'Phone number ID' do painel da Meta." />
         <Button type="submit" loading={save.isPending}>Salvar ajustes</Button>
       </form>
       </fieldset>
 
-      <ReminderRules whatsappConnected={Boolean(tenant.whatsappPhoneId)} />
+      <ReminderRules />
 
       <BusinessHours />
     </>
@@ -80,7 +80,8 @@ const REMINDER_PRESETS: { minutesBefore: number; label: string }[] = [
   { minutesBefore: 30, label: '30 minutos antes' },
 ]
 
-function ReminderRules({ whatsappConnected }: { whatsappConnected: boolean }) {
+function ReminderRules() {
+  const whatsapp = useWhatsApp()
   const { me } = useAuth()
   const { can } = usePermission()
   const tenantId = me.tenantId
@@ -109,7 +110,7 @@ function ReminderRules({ whatsappConnected }: { whatsappConnected: boolean }) {
     <section className="mb-8 max-w-xl">
       <h2 className="text-lg font-bold">Lembretes por WhatsApp</h2>
       <p className="mb-3 text-[15px] text-muted">Enviamos mensagem automática para o cliente antes do horário.</p>
-      {!whatsappConnected && (
+      {whatsapp.data && !whatsapp.data.active && (
         <p role="alert" className="mb-3 rounded-lg bg-tonic-soft p-3 text-sm text-tonic">
           O WhatsApp ainda não está conectado. Você pode deixar os lembretes configurados, mas eles só serão enviados depois que o número e os modelos de mensagem estiverem ativos.
         </p>

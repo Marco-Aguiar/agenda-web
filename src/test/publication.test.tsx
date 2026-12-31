@@ -26,7 +26,7 @@ describe('trava de publicação no painel', () => {
     renderStaff('OWNER', <OnboardingPage />, readiness({ ready: false, missing: ['SERVICES', 'WHATSAPP'] }))
     expect(await screen.findByText('Link ainda não liberado.')).toBeInTheDocument()
     expect(screen.getByText('Cadastrar pelo menos um serviço ou combo')).toBeInTheDocument()
-    expect(screen.getByText('Conectar o WhatsApp')).toBeInTheDocument()
+    expect(screen.getByText('Conectar o WhatsApp do estabelecimento')).toBeInTheDocument()
     expect(screen.getByText('3 de 5 concluídos')).toBeInTheDocument()
     expectMasked()
     // o link é o último passo

@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { catalogApi, integrationApi, professionalApi } from '../../api/staff'
+import { catalogApi, professionalApi } from '../../api/staff'
 import type { CatalogItem, ExceptionKind, Offer, WorkWindow } from '../../api/types'
 import { useAuth } from '../../auth/AuthProvider'
 import { usePermission } from '../../auth/usePermission'
@@ -17,6 +17,7 @@ import { centsToReais, money, reaisToCents } from '../../lib/format'
 import { isNationalHoliday } from '../../lib/holidays'
 import { validateRanges } from '../../lib/ranges'
 import { addDays, clockToMinutes, dateLong, minutesToClock, todayIn } from '../../lib/time'
+import { AgendaSourceSection, SOURCE_LABEL } from './AgendaSource'
 import { WeeklyRangesEditor } from './WeeklyRangesEditor'
 
 type Tab = 'profile' | 'hours' | 'days' | 'services'
@@ -40,10 +41,18 @@ export function ProfessionalPage({ own = false }: { own?: boolean }) {
     <>
       {can('panel:manage') && !own && <Link to="/painel/equipe" className="mb-2 inline-block text-sm font-medium text-muted hover:text-ink">Voltar para a equipe</Link>}
       <PageHeader title={own ? 'Meus horários' : pro.displayName} subtitle={own ? 'Defina quando você trabalha e o que você faz.' : pro.email ?? undefined} />
+      {pro.agendaSource === 'NONE' ? (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-pole-soft px-4 py-3 text-sm text-pole">
+          <p><strong>Nenhuma agenda definida.</strong> {own ? 'Você não aparece' : 'Este profissional não aparece'} no link público até escolher uma opção.</p>
+          <Button size="sm" variant="secondary" onClick={() => setTab('profile')}>Definir agenda</Button>
+        </div>
+      ) : pro.agendaSource && (
+        <p className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted"><Badge tone="good">Elegível</Badge>{SOURCE_LABEL[pro.agendaSource]}</p>
+      )}
       <Tabs<Tab> active={tab} onChange={setTab} tabs={[
         { id: 'hours', label: 'Horários' }, { id: 'days', label: 'Folgas e feriados' }, { id: 'services', label: 'Serviços e preços' }, { id: 'profile', label: 'Perfil' },
       ]} />
-      {tab === 'profile' && <ProfileTab id={id} own={own} />}
+      {tab === 'profile' && <ProfileTab id={id} />}
       {tab === 'hours' && <HoursTab id={id} />}
       {tab === 'days' && <DaysTab id={id} />}
       {tab === 'services' && <ServicesTab id={id} />}
@@ -51,7 +60,7 @@ export function ProfessionalPage({ own = false }: { own?: boolean }) {
   )
 }
 
-function ProfileTab({ id, own = false }: { id: string; own?: boolean }) {
+function ProfileTab({ id }: { id: string }) {
   const { me } = useAuth()
   const { can } = usePermission()
   const tenantId = me.tenantId
@@ -96,7 +105,7 @@ function ProfileTab({ id, own = false }: { id: string; own?: boolean }) {
         <Button type="submit" loading={save.isPending}>Salvar perfil</Button>
       </form>
       {can('panel:manage') && pro.data && <CommissionSection id={id} current={pro.data.commissionPercent} />}
-      {own && <GoogleCalendarSection />}
+      <AgendaSourceSection id={id} />
     </div>
   )
 }
@@ -144,53 +153,6 @@ function CommissionSection({ id, current }: { id: string; current: number }) {
         <p className="text-[15px]">{current.toLocaleString('pt-BR')}% (só o dono altera)</p>
       )}
     </section>
-  )
-}
-
-function GoogleCalendarSection() {
-  const { me } = useAuth()
-  const tenantId = me.tenantId
-  const toast = useToast()
-  const queryClient = useQueryClient()
-
-  const status = useQuery({
-    queryKey: ['google-calendar-status', tenantId],
-    queryFn: () => integrationApi.googleStatus(),
-  })
-
-  const disconnect = useMutation({
-    mutationFn: () => integrationApi.googleDisconnect(),
-    onSuccess: () => {
-      toast.success('Google Agenda desconectado.')
-      queryClient.invalidateQueries({ queryKey: ['google-calendar-status', tenantId] })
-    },
-    onError: toast.error,
-  })
-
-  async function handleConnect() {
-    try {
-      const url = await integrationApi.googleConnect()
-      window.location.href = url
-    } catch (e) {
-      toast.error(e instanceof Error ? e : new Error('Erro ao conectar com o Google'))
-    }
-  }
-
-  return (
-    <div className="max-w-md rounded-xl border border-line bg-surface p-4">
-      <h3 className="font-bold">Google Agenda</h3>
-      <p className="mt-1 text-sm text-muted">Sincronize seus agendamentos com o Google Agenda para evitar conflitos.</p>
-      {status.isPending ? (
-        <Spinner />
-      ) : status.data?.connected ? (
-        <div className="mt-3 flex items-center gap-3">
-          <span className="text-sm font-medium text-tonic">Conectado</span>
-          <Button size="sm" variant="secondary" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>Desconectar</Button>
-        </div>
-      ) : (
-        <Button size="sm" className="mt-3" onClick={handleConnect}>Conectar Google Agenda</Button>
-      )}
-    </div>
   )
 }
 

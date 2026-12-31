@@ -28,7 +28,7 @@ describe('rodízio', () => {
   })
 
   it('mostra a fila na ordem e destaca o próximo', async () => {
-    const row = { active: true, entryCredit: 0, pendingHolds: 0, lastTurnAt: null }
+    const row = { active: true, eligible: true, entryCredit: 0, pendingHolds: 0, lastTurnAt: null }
     renderStaff('OWNER', <RotationPanel />, {
       'GET /api/rotation': () => ({ body: [
         { ...row, position: 1, professionalId: 'p1', professionalName: 'Ana', turns: 3, next: true },

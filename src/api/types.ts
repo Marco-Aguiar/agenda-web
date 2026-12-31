@@ -28,11 +28,11 @@ export interface SignupRequest {
 export interface Tenant {
   id: string; slug: string; name: string; timezone: string; logoUrl: string | null
   primaryColor: string | null; secondaryColor: string | null; address: string | null; phone: string | null
-  whatsappPhoneId: string | null; minCancelNoticeMin: number; autoCompleteHours: number; trialEndsAt: string | null
+  minCancelNoticeMin: number; autoCompleteHours: number; trialEndsAt: string | null
 }
 export type UpdateTenantRequest = Partial<{
   name: string; logoUrl: string; primaryColor: string; secondaryColor: string; address: string; phone: string
-  whatsappPhoneId: string; minCancelNoticeMin: number; autoCompleteHours: number
+  minCancelNoticeMin: number; autoCompleteHours: number
 }>
 /** weekday: 0 = domingo ... 6 = sábado. Horários em minutos desde 00:00. */
 export interface BusinessHour { weekday: number; openMin: number; closeMin: number }
@@ -47,6 +47,13 @@ export interface CatalogItem { id: string; name: string; kind: ItemKind; active:
 export interface Professional {
   id: string; userId: string; displayName: string; email: string | null; bufferMin: number; slotStepMin: number; active: boolean
   commissionPercent: number
+  /** NONE: sem fonte da agenda, fora do link público, do rodízio e do bot. */
+  agendaSource: AgendaSourceKind
+}
+export type AgendaSourceKind = 'GOOGLE' | 'INTERNAL' | 'NONE'
+export interface AgendaSource {
+  professionalId: string; source: AgendaSourceKind; eligible: boolean; googleConnected: boolean
+  internalDeclaredAt: string | null; internalDeclaredBy: string | null
 }
 export interface CreateProfessionalRequest { displayName: string; email: string; phone?: string; password: string }
 /** Dono que também atende: cria o próprio perfil profissional com o mesmo login. */
@@ -156,6 +163,8 @@ export interface RescheduleRequest { at: string; professionalId?: string | null;
 export interface RotationEntry {
   position: number; professionalId: string; professionalName: string; active: boolean
   turns: number; entryCredit: number; pendingHolds: number; lastTurnAt: string | null; next: boolean
+  /** false: inativo ou sem fonte da agenda; vai para o fim da fila e nunca é o próximo. */
+  eligible: boolean
 }
 
 export type InactiveSort = 'days' | 'spent'
@@ -189,3 +198,16 @@ export interface ConsentRecord {
 }
 export interface CustomerConsents { customerId: string; transactional: boolean; marketing: boolean; history: ConsentRecord[] }
 export interface AnonymizeResponse { customerId: string; anonymizedAt: string; cancelledAppointments: number }
+
+// ---- WhatsApp do estabelecimento (Meta Embedded Signup). Token e PIN nunca vêm da API.
+export interface WhatsAppSignup { appId: string | null; configId: string | null; graphApiVersion: string | null }
+export interface WhatsAppConnection {
+  status: 'NOT_CONNECTED' | 'CONNECTED' | 'ERROR' | 'DISCONNECTED'
+  mode: 'REAL' | 'SIMULATED' | 'UNAVAILABLE'
+  /** É exatamente o que libera o requisito WHATSAPP da prontidão. */
+  active: boolean; simulated: boolean
+  wabaId: string | null; phoneNumberId: string | null; displayPhoneNumber: string | null; businessId: string | null
+  connectedAt: string | null; lastError: string | null; signup: WhatsAppSignup | null
+}
+export interface WhatsAppConnectRequest { code?: string; wabaId?: string; phoneNumberId?: string; businessId?: string; pin?: string }
+export interface WhatsAppTemplate { key: string; name: string; language: string; category: string; status: string; lastError: string | null; checkedAt: string | null }

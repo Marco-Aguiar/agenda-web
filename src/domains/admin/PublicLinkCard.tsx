@@ -11,9 +11,9 @@ import { useToast } from '../../components/ui/Toast'
 const MISSING: Record<ReadinessCode, string> = {
   SERVICES: 'Cadastrar pelo menos um serviço ou combo',
   PROFESSIONALS: 'Cadastrar pelo menos um profissional',
-  PROFESSIONAL_SETUP: 'Definir serviços, preços e horários de um profissional',
+  PROFESSIONAL_SETUP: 'Deixar um profissional pronto: serviços, preços, horários e agenda definida',
   BUSINESS_HOURS: 'Informar o horário de funcionamento',
-  WHATSAPP: 'Conectar o WhatsApp',
+  WHATSAPP: 'Conectar o WhatsApp do estabelecimento',
 }
 
 export function useReadiness() {

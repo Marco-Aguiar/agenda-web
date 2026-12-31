@@ -8,7 +8,7 @@ import type { StaffRole } from '../api/types'
 const TENANT = {
   id: 't1', slug: 'barbearia', name: 'Barbearia', timezone: 'America/Sao_Paulo',
   logoUrl: null, primaryColor: null, secondaryColor: null, address: null, phone: null,
-  whatsappPhoneId: null, minCancelNoticeMin: 0, autoCompleteHours: 24, trialEndsAt: null,
+  minCancelNoticeMin: 0, autoCompleteHours: 24, trialEndsAt: null,
 }
 
 function setupAuth(role: StaffRole) {

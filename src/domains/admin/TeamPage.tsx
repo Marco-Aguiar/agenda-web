@@ -13,6 +13,7 @@ import { Tabs } from '../../components/ui/Tabs'
 import { EmptyState, ErrorNote, PageHeader, Skeleton } from '../../components/ui/feedback'
 import { useToast } from '../../components/ui/Toast'
 import { isEmail, maskPhone } from '../../lib/format'
+import { Eligibility, sourceReason } from './AgendaSource'
 import { RotationPanel } from './RotationPanel'
 
 export function TeamPage() {
@@ -126,16 +127,17 @@ export function TeamPage() {
             {query.data.map((p) => (
               <li key={p.id}>
                 <Link to={`/painel/equipe/${p.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 transition hover:border-brand">
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       <p className="font-bold">{p.displayName}</p>
                       {p.userId === me.userId && <Badge tone="info">Você</Badge>}
                       {!p.active && <Badge tone="neutral">Inativo</Badge>}
                     </div>
                     <p className="text-sm text-muted">{p.email}</p>
                     <p className="text-sm text-muted">Grade de {p.slotStepMin} min · Comissão {p.commissionPercent.toLocaleString('pt-BR')}%</p>
+                    <Eligibility eligible={p.active && p.agendaSource !== 'NONE'} reason={sourceReason(p.active, p.agendaSource)} />
                   </div>
-                  <ChevronRight className="size-5 text-muted" aria-hidden />
+                  <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
                 </Link>
               </li>
             ))}

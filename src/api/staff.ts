@@ -1,11 +1,11 @@
 import { ApiError, request } from './client'
 import { TERMS_REQUIRED, UNAUTHORIZED } from './session'
 import type {
-  AnonymizeResponse, Appointment, AppNotification, AuthResponse, CustomerConsents, LegalAcceptance, BusinessHour, CatalogItem, CreateManagerRequest,
+  AgendaSource, AnonymizeResponse, Appointment, AppNotification, AuthResponse, CustomerConsents, LegalAcceptance, BusinessHour, CatalogItem, CreateManagerRequest,
   CreateManualAppointmentRequest, CreateOwnProfessionalRequest, CreateProfessionalRequest, Customer,
   CustomerSummary, ExceptionRequest, FinanceReport, InactiveCustomer, InactiveQuery, ReactivationContact, ReactivationStatus, RotationEntry, Manager, PaymentInput, MeResponse, Offer, PendingPaymentPage, Professional, ReminderRule,
   Readiness, RescheduleManualAppointmentRequest, ScheduleException, SignupRequest, Tenant,
-  UpdateProfessionalRequest, UpdateTenantRequest, WorkWindow,
+  UpdateProfessionalRequest, UpdateTenantRequest, WhatsAppConnection, WhatsAppConnectRequest, WhatsAppTemplate, WorkWindow,
 } from './types'
 
 /** Chamada autenticada do painel. 401 avisa que a sessão acabou; 428, que o dono precisa aceitar os termos; 403 relançado para tratamento local. */
@@ -82,6 +82,9 @@ export const professionalApi = {
   deleteException: (id: string, exceptionId: string) => staff<void>(`/api/professionals/${id}/exceptions/${exceptionId}`, 'DELETE'),
   offers: (id: string) => staff<Offer[]>(`/api/professionals/${id}/services`),
   saveOffers: (id: string, offers: Offer[]) => staff<Offer[]>(`/api/professionals/${id}/services`, 'PUT', offers),
+  agendaSource: (id: string) => staff<AgendaSource>(`/api/professionals/${id}/agenda-source`),
+  declareInternal: (id: string) => staff<AgendaSource>(`/api/professionals/${id}/agenda-source/internal`, 'PUT'),
+  revokeInternal: (id: string) => staff<AgendaSource>(`/api/professionals/${id}/agenda-source/internal`, 'DELETE'),
 }
 
 export const appointmentApi = {
@@ -148,4 +151,12 @@ export const integrationApi = {
   },
 
   googleDisconnect: () => staff<void>('/api/integrations/google/disconnect', 'DELETE'),
+
+  whatsapp: () => staff<WhatsAppConnection>('/api/integrations/whatsapp'),
+  whatsappConnect: (body: WhatsAppConnectRequest) => staff<WhatsAppConnection>('/api/integrations/whatsapp/connect', 'POST', body),
+  /** Sem corpo (ou só com pin): repete as etapas na Meta com a credencial já guardada. */
+  whatsappReconnect: (body?: WhatsAppConnectRequest) => staff<WhatsAppConnection>('/api/integrations/whatsapp/reconnect', 'POST', body),
+  whatsappDisconnect: () => staff<WhatsAppConnection>('/api/integrations/whatsapp', 'DELETE'),
+  whatsappTemplates: () => staff<WhatsAppTemplate[]>('/api/integrations/whatsapp/templates'),
+  whatsappSyncTemplates: () => staff<WhatsAppTemplate[]>('/api/integrations/whatsapp/templates/sync', 'POST'),
 }
